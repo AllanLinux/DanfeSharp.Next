@@ -19,6 +19,9 @@ namespace DanfeSharp.Graphics
         // Fonte sem serifa dos modelos de referência da NT 2026.010 (opcional no DANFE).
         public const String NomeArial = "Arial";
 
+        // NT 008 (DANFSe), item 2.4: Arial nos títulos e rótulos e Microsoft Sans Serif nos conteúdos.
+        public const String NomeSansSerif = "Microsoft Sans Serif";
+
         private readonly Dictionary<float, XFont> _Fontes = new Dictionary<float, XFont>();
 
         public String Nome { get; private set; }
@@ -53,10 +56,15 @@ namespace DanfeSharp.Graphics
         public static FamiliaFonte ArialNegrito() => new FamiliaFonte(NomeArial, XFontStyleEx.Bold);
         public static FamiliaFonte ArialItalico() => new FamiliaFonte(NomeArial, XFontStyleEx.Italic);
 
+        public static FamiliaFonte SansSerifRegular() => new FamiliaFonte(NomeSansSerif, XFontStyleEx.Regular);
+
         /// <summary>
         /// Distância do topo da linha até a linha de base, em fração do tamanho (AFM da Adobe: Times 683, Arial/Helvetica 718).
+        /// As fontes sem serifa (Arial e Microsoft Sans Serif) usam a medida da Arial.
         /// </summary>
-        public float FatorAscendente => String.Equals(Nome, NomeArial, StringComparison.OrdinalIgnoreCase) ? 0.718F : 0.683F;
+        public float FatorAscendente =>
+            String.Equals(Nome, NomeArial, StringComparison.OrdinalIgnoreCase) || String.Equals(Nome, NomeSansSerif, StringComparison.OrdinalIgnoreCase)
+                ? 0.718F : 0.683F;
     }
 
     /// <summary>

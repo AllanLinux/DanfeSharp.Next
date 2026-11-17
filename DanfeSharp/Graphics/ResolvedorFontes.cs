@@ -21,6 +21,7 @@ namespace DanfeSharp.Graphics
         internal const String FaceArialRegular = "DanfeSharp#ArialRegular";
         internal const String FaceArialNegrito = "DanfeSharp#ArialNegrito";
         internal const String FaceArialItalico = "DanfeSharp#ArialItalico";
+        internal const String FaceSansSerif = "DanfeSharp#SansSerif";
 
         private static readonly object _Lock = new object();
         private static readonly Dictionary<String, byte[]> _Faces = new Dictionary<String, byte[]>();
@@ -78,6 +79,20 @@ namespace DanfeSharp.Graphics
             _Faces[FaceArialItalico] = _Faces[FaceItalico];
         }
 
+        // Microsoft Sans Serif (DANFSe, NT 008 item 2.4), ou fontes parecidas. Sem nenhuma, usa a Times New Roman.
+        private static readonly String[] _CandidatosSansSerif =
+        {
+            @"%WINDIR%\Fonts\micross.ttf",
+            "/System/Library/Fonts/Supplemental/Microsoft Sans Serif.ttf",
+            @"%WINDIR%\Fonts\arial.ttf",
+            "/System/Library/Fonts/Supplemental/Arial.ttf",
+            "/Library/Fonts/Arial.ttf",
+            "/usr/share/fonts/truetype/msttcorefonts/Arial.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+            "/usr/share/fonts/liberation-sans/LiberationSans-Regular.ttf",
+            "/usr/share/fonts/liberation/LiberationSans-Regular.ttf",
+        };
+
         /// <summary>
         /// Registra os arquivos de fonte a serem usados no lugar da Times New Roman.
         /// </summary>
@@ -129,11 +144,31 @@ namespace DanfeSharp.Graphics
                 "ou informe os arquivos da fonte com DanfeSharp.Fontes.Registrar.");
         }
 
+        /// <summary>
+        /// Carrega a primeira fonte encontrada entre os candidatos; sem nenhuma, usa a face da Times New Roman informada.
+        /// </summary>
+        private static void CarregarFaceOpcional(String face, String[] candidatos, String faceTimes)
+        {
+            if (_Faces.ContainsKey(face)) return;
+
+            var arquivo = Array.Find(Array.ConvertAll(candidatos, Environment.ExpandEnvironmentVariables), File.Exists);
+            if (arquivo != null)
+            {
+                _Faces[face] = File.ReadAllBytes(arquivo);
+            }
+            else
+            {
+                CarregarFacesPadrao();
+                _Faces[face] = _Faces[faceTimes];
+            }
+        }
+
         private static byte[] ObterFace(String face)
         {
             lock (_Lock)
             {
                 if (face == FaceArialRegular || face == FaceArialNegrito || face == FaceArialItalico) CarregarFacesArial();
+                if (face == FaceSansSerif) CarregarFaceOpcional(FaceSansSerif, _CandidatosSansSerif, FaceRegular);
 
                 CarregarFacesPadrao();
                 return _Faces.TryGetValue(face, out byte[] dados) ? dados : null;
@@ -151,6 +186,9 @@ namespace DanfeSharp.Graphics
                     if (italic) return new FontResolverInfo(FaceArialItalico);
                     return new FontResolverInfo(FaceArialRegular);
                 }
+
+                if (String.Equals(familyName, FamiliaFonte.NomeSansSerif, StringComparison.OrdinalIgnoreCase))
+                    return new FontResolverInfo(FaceSansSerif);
 
                 if (!String.Equals(familyName, FamiliaFonte.NomeTimesNewRoman, StringComparison.OrdinalIgnoreCase)) return null;
 
