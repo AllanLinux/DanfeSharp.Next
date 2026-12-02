@@ -160,7 +160,6 @@ namespace DanfeSharp.Blocos
         private void ConfigurarLeiauteReformaTributaria()
         {
             var ad = AlinhamentoHorizontal.Direita;
-            var ac = AlinhamentoHorizontal.Centro;
             var ae = AlinhamentoHorizontal.Esquerda;
             String rotuloCst = ViewModel.Emitente.CRT == "3" ? "CST" : "CSOSN";
 

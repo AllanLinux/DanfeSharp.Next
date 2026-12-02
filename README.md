@@ -104,6 +104,10 @@ contêineres sem fontes instaladas:
 DanfeSharp.Fontes.Registrar("serif-regular.ttf", "serif-negrito.ttf", "serif-italico.ttf");
 ```
 
+A DANFSe segue a NT 008 (item 2.4): Arial negrito nos títulos e rótulos e Microsoft Sans Serif nos conteúdos. Sem a
+Microsoft Sans Serif, usa a Arial; no Linux, a Liberation Sans (pacote `fonts-liberation`), de mesmas métricas da Arial.
+Sem nenhuma delas, usa a Times New Roman.
+
 ## Como usar
 
 Todos os documentos seguem o mesmo padrão:
