@@ -59,13 +59,15 @@ namespace DanfeSharp.NFSe
         {
             ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
 
-            _Titulo = new Fonte(FonteNegrito, 9);
-            _TituloQuadro = new Fonte(FonteNegrito, 7);
-            _RotuloIdentificacao = new Fonte(FonteNegrito, 7);
-            _Rotulo = new Fonte(FonteNegrito, 6);
-            _Valor = new Fonte(FonteRegular, 7);
-            _Pequena = new Fonte(FonteRegular, 6);
-            _Municipio = new Fonte(FonteRegular, 8);
+            // NT 008, item 2.4: títulos e rótulos em Arial negrito.
+            _Titulo = new Fonte(FonteNegritoArial, 9);
+            _TituloQuadro = new Fonte(FonteNegritoArial, 7);
+            _RotuloIdentificacao = new Fonte(FonteNegritoArial, 7);
+            _Rotulo = new Fonte(FonteNegritoArial, 6);
+            // NT 008, item 2.4: conteúdos em Microsoft Sans Serif.
+            _Valor = new Fonte(FonteSansSerif, 7);
+            _Pequena = new Fonte(FonteSansSerif, 6);
+            _Municipio = new Fonte(FonteSansSerif, 8);
 
             // Logotipo da NFS-e, como na DANFSe oficial. AdicionarLogoImagem ou AdicionarLogoPdf o substituem.
             using (var logo = typeof(Danfse).Assembly.GetManifestResourceStream("DanfeSharp.NFSe.logo_nfse.png"))
@@ -104,7 +106,7 @@ namespace DanfeSharp.NFSe
                 else if (m.Substituida) DesenharMarcaDagua("SUBSTITUÍDA");
 
                 if (ImprimirCreditos)
-                    _Gfx.DrawString(Creditos, new RectangleF(Esquerda, 289.5F, Direita - Esquerda, 3F), new Fonte(FonteItalico, 6), AlinhamentoHorizontal.Direita);
+                    _Gfx.DrawString(Creditos, new RectangleF(Esquerda, 289.5F, Direita - Esquerda, 3F), _Pequena, AlinhamentoHorizontal.Direita);
             }
 
             _Gfx = null;
@@ -336,7 +338,8 @@ namespace DanfeSharp.NFSe
         /// </summary>
         private float Aviso(float y, String texto)
         {
-            Centralizado(texto, y + 2.3F, _Rotulo);
+            // Os avisos de bloco não identificado usam a fonte dos conteúdos (NT 008, item 2.4), em 7 pt.
+            Centralizado(texto, y + 2.3F, _Valor);
             float fim = y + 2.95F;
             LinhaHorizontal(fim);
             return fim;
@@ -555,11 +558,11 @@ namespace DanfeSharp.NFSe
         }
 
         /// <summary>
-        /// Marca d'água na diagonal, em cinza (K35), com no mínimo 50 pontos (NT 008, itens 2.5.1 e 2.5.2).
+        /// Marca d'água na diagonal, em Arial normal e cinza (K35), com no mínimo 50 pontos (NT 008, itens 2.5.1 e 2.5.2).
         /// </summary>
         private void DesenharMarcaDagua(String texto)
         {
-            var fonte = new Fonte(FonteNegrito, 80);
+            var fonte = new Fonte(FamiliaFonte.ArialRegular(), 80);
             var centro = new PointF(Constantes.A4Largura / 2F, Constantes.A4Altura / 2F);
 
             _Gfx.BeginLocalState();

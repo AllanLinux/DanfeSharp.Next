@@ -17,6 +17,16 @@ namespace DanfeSharp
         internal FamiliaFonte FonteNegrito { get; private set; }
         internal FamiliaFonte FonteItalico { get; private set; }
 
+        /// <summary>
+        /// Arial negrito, usada nos títulos e rótulos da DANFSe (NT 008, item 2.4).
+        /// </summary>
+        internal FamiliaFonte FonteNegritoArial { get; private set; }
+
+        /// <summary>
+        /// Microsoft Sans Serif, usada nos conteúdos da DANFSe (NT 008, item 2.4).
+        /// </summary>
+        internal FamiliaFonte FonteSansSerif { get; private set; }
+
         private XImage _LogoObject = null;
         private MemoryStream _LogoStream = null;
 
@@ -34,6 +44,8 @@ namespace DanfeSharp
             FonteRegular = FamiliaFonte.TimesRegular();
             FonteNegrito = FamiliaFonte.TimesNegrito();
             FonteItalico = FamiliaFonte.TimesItalico();
+            FonteNegritoArial = FamiliaFonte.ArialNegrito();
+            FonteSansSerif = FamiliaFonte.SansSerifRegular();
         }
 
         /// <summary>
