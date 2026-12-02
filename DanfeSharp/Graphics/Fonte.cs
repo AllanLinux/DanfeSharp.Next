@@ -16,6 +16,9 @@ namespace DanfeSharp.Graphics
         // De acordo com o item 7.7, a fonte deve ser Times New Roman ou Courier New.
         public const String NomeTimesNewRoman = "Times New Roman";
 
+        // Fonte sem serifa dos modelos de referência da NT 2026.010 (opcional no DANFE).
+        public const String NomeArial = "Arial";
+
         private readonly Dictionary<float, XFont> _Fontes = new Dictionary<float, XFont>();
 
         public String Nome { get; private set; }
@@ -45,6 +48,15 @@ namespace DanfeSharp.Graphics
         public static FamiliaFonte TimesRegular() => new FamiliaFonte(NomeTimesNewRoman, XFontStyleEx.Regular);
         public static FamiliaFonte TimesNegrito() => new FamiliaFonte(NomeTimesNewRoman, XFontStyleEx.Bold);
         public static FamiliaFonte TimesItalico() => new FamiliaFonte(NomeTimesNewRoman, XFontStyleEx.Italic);
+
+        public static FamiliaFonte ArialRegular() => new FamiliaFonte(NomeArial, XFontStyleEx.Regular);
+        public static FamiliaFonte ArialNegrito() => new FamiliaFonte(NomeArial, XFontStyleEx.Bold);
+        public static FamiliaFonte ArialItalico() => new FamiliaFonte(NomeArial, XFontStyleEx.Italic);
+
+        /// <summary>
+        /// Distância do topo da linha até a linha de base, em fração do tamanho (AFM da Adobe: Times 683, Arial/Helvetica 718).
+        /// </summary>
+        public float FatorAscendente => String.Equals(Nome, NomeArial, StringComparison.OrdinalIgnoreCase) ? 0.718F : 0.683F;
     }
 
     /// <summary>
@@ -54,7 +66,6 @@ namespace DanfeSharp.Graphics
     {
         // Métricas verticais da Times (AFM da Adobe), as mesmas da versão com PDF Clown,
         // preservando a altura das linhas e dos blocos do leiaute.
-        private const float FatorAscendente = 0.683F;
         private const float FatorAlturaLinha = 0.9F;
 
         private static readonly XGraphics _Medidor = XGraphics.CreateMeasureContext(new XSize(2000, 2000), XGraphicsUnit.Point, XPageDirection.Downwards);
@@ -117,7 +128,7 @@ namespace DanfeSharp.Graphics
         /// <summary>
         /// Distância do topo da linha até a linha de base do texto, em mm.
         /// </summary>
-        public float Ascendente => (FatorAscendente * Tamanho).ToMm();
+        public float Ascendente => (Familia.FatorAscendente * Tamanho).ToMm();
 
         public Fonte Clonar() => new Fonte(Familia, Tamanho);
 

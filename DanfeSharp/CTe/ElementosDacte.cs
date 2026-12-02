@@ -42,13 +42,27 @@ namespace DanfeSharp.CTe
             Height = altura;
         }
 
+        /// <summary>
+        /// Título em negrito no topo da caixa (ex.: "QR CODE" no DANFE da NT 2026.010). Nulo: só o QR Code.
+        /// </summary>
+        public String Titulo { get; set; }
+
         public override void Draw(Gfx gfx)
         {
             base.Draw(gfx);
 
-            float lado = Math.Min(Width, Height) - 2F;
+            var area = BoundingBox;
+
+            if (!String.IsNullOrEmpty(Titulo))
+            {
+                var fonte = Estilo.CriarFonteNegrito(7);
+                gfx.DrawString(Titulo, area.InflatedRetangle(0.5F), fonte, AlinhamentoHorizontal.Centro);
+                area = area.CutTop(fonte.AlturaLinha + 0.5F);
+            }
+
+            float lado = Math.Min(area.Width, area.Height) - 2F;
             var qr = new QrCode(_Texto, lado);
-            qr.SetPosition(X + (Width - lado) / 2F, Y + (Height - lado) / 2F);
+            qr.SetPosition(area.X + (area.Width - lado) / 2F, area.Y + (area.Height - lado) / 2F);
             qr.Draw(gfx);
         }
     }

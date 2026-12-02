@@ -28,6 +28,15 @@ namespace DanfeSharp.NFSe
         private const float TopoCanhoto = 280.7F;
         private const float BaseCanhoto = 287.8F;
 
+        // NT 008 (item 2.2): a DANFSe é impressa obrigatoriamente em uma única página. Quando o conteúdo não cabe,
+        // o canhoto (opcional, item 2.3.3) é retirado e, se ainda faltar espaço, a descrição do serviço é reduzida.
+        private const int MaximoLinhasDescricao = 12;
+        private const float LimiteInformacoesComCanhoto = TopoCanhoto - 2F;
+        private const float LimiteInformacoesSemCanhoto = BaseCanhoto - 2F;
+
+        // Tamanho do nome e do endereço dos participantes (NT 008, item 2.4.5: 80 caracteres, reticências a partir de 77).
+        private const int ReticenciasNomeEndereco = 77;
+
         public DanfseViewModel ViewModel { get; private set; }
 
         private readonly Fonte _Titulo;
@@ -40,6 +49,11 @@ namespace DanfeSharp.NFSe
 
         private Gfx _Gfx;
         private bool _FoiGerado;
+
+        // Durante a medição, os quadros calculam as posições sem desenhar nada.
+        private bool _SoMedir;
+        private bool _ExibirCanhoto = true;
+        private int _LinhasDescricao = MaximoLinhasDescricao;
 
         public Danfse(DanfseViewModel viewModel)
         {
@@ -70,25 +84,20 @@ namespace DanfeSharp.NFSe
             {
                 var m = ViewModel;
 
-                // Borda da página: 1 ponto (NT 008, item 2.2.3).
+                DesenharCabecalho();
+
+                // Borda da página: 1 ponto (NT 008, item 2.2.3). Desenhada depois do fundo cinza do cabeçalho,
+                // como nos títulos dos quadros; senão, ao rasterizar, o fundo cobre parte da linha de cima.
                 _Gfx.SetLineWidth(1);
                 _Gfx.DrawRectangle(1.8F, 1.8F, 206.4F, 293.5F);
                 _Gfx.Stroke();
 
-                DesenharCabecalho();
                 float y = DesenharIdentificacao();
 
-                y = QuadroPrestador(y);
-                y = QuadroParticipante(y, "TOMADOR / ADQUIRENTE", m.Tomador, "TOMADOR/ADQUIRENTE DA OPERAÇÃO NÃO IDENTIFICADO NA NFS-e");
-                y = QuadroParticipante(y, "DESTINATÁRIO DA OPERAÇÃO", m.Destinatario, "DESTINATÁRIO DA OPERAÇÃO NÃO IDENTIFICADO NA NFS-e");
-                y = QuadroParticipante(y, "INTERMEDIÁRIO DA OPERAÇÃO", m.Intermediario, "INTERMEDIÁRIO DA OPERAÇÃO NÃO IDENTIFICADO NA NFS-e");
-                y = QuadroServico(y);
-                y = m.ExibirTributacaoMunicipal ? QuadroTributacaoMunicipal(y) : Aviso(y, "TRIBUTAÇÃO MUNICIPAL (ISSQN) - OPERAÇÃO NÃO SUJEITA AO ISSQN");
-                y = QuadroTributacaoFederal(y);
-                y = QuadroIbsCbs(y);
-                y = QuadroValorTotal(y);
+                AjustarParaUmaPagina(y);
+                y = Quadros(y);
                 QuadroInformacoesComplementares(y);
-                DesenharCanhoto();
+                if (_ExibirCanhoto) DesenharCanhoto();
 
                 // Marcas d'água de cancelamento e substituição (NT 008, itens 2.5.1 e 2.5.2).
                 if (m.Cancelada) DesenharMarcaDagua("CANCELADA");
@@ -178,6 +187,122 @@ namespace DanfeSharp.NFSe
 
         #endregion
 
+        #region Página única
+
+        /// <summary>
+        /// Quadros do prestador ao valor total, a partir de <paramref name="y"/>; retorna a linha que fecha o último quadro.
+        /// </summary>
+        private float Quadros(float y)
+        {
+            var m = ViewModel;
+
+            y = QuadroPrestador(y);
+            y = QuadroParticipante(y, "TOMADOR / ADQUIRENTE", m.Tomador, "TOMADOR/ADQUIRENTE DA OPERAÇÃO NÃO IDENTIFICADO NA NFS-e");
+
+            // NT 008 (item 2.3.2 e nota 3): destinatário igual ao tomador (indDest = 0 na NT 009) leva só a frase.
+            y = m.DestinatarioProprioTomador
+                ? Aviso(y, "O DESTINATÁRIO É O PRÓPRIO TOMADOR/ADQUIRENTE DA OPERAÇÃO")
+                : QuadroParticipante(y, "DESTINATÁRIO DA OPERAÇÃO", m.Destinatario, "DESTINATÁRIO DA OPERAÇÃO NÃO IDENTIFICADO NA NFS-e");
+
+            y = QuadroParticipante(y, "INTERMEDIÁRIO DA OPERAÇÃO", m.Intermediario, "INTERMEDIÁRIO DA OPERAÇÃO NÃO IDENTIFICADO NA NFS-e");
+            y = QuadroServico(y);
+            y = m.ExibirTributacaoMunicipal ? QuadroTributacaoMunicipal(y) : Aviso(y, "TRIBUTAÇÃO MUNICIPAL (ISSQN) - OPERAÇÃO NÃO SUJEITA AO ISSQN");
+            y = QuadroTributacaoFederal(y);
+            y = QuadroIbsCbs(y);
+            return QuadroValorTotal(y);
+        }
+
+        /// <summary>
+        /// Mede os quadros antes de desenhar e decide o canhoto e as linhas da descrição do serviço para que tudo,
+        /// inclusive as linhas fixas das informações complementares (totais aproximados dos tributos), caiba na página.
+        /// Primeiro retira o canhoto (bloco opcional, NT 008 item 2.3.3); depois reduz a descrição, que termina com reticências.
+        /// </summary>
+        private void AjustarParaUmaPagina(float inicio)
+        {
+            int minimo = LinhasMinimasInformacoesComplementares();
+
+            _ExibirCanhoto = true;
+            _LinhasDescricao = MaximoLinhasDescricao;
+            if (LinhasDisponiveisInformacoes(MedirQuadros(inicio)) >= minimo) return;
+
+            _ExibirCanhoto = false;
+            for (int linhas = MaximoLinhasDescricao; linhas >= 1; linhas--)
+            {
+                _LinhasDescricao = linhas;
+                if (LinhasDisponiveisInformacoes(MedirQuadros(inicio)) >= minimo) return;
+            }
+
+            // Nem assim coube: fica com o mínimo de descrição e as informações complementares ocupam o que sobrar.
+            _LinhasDescricao = 1;
+        }
+
+        private float MedirQuadros(float inicio)
+        {
+            _SoMedir = true;
+            try { return Quadros(inicio); }
+            finally { _SoMedir = false; }
+        }
+
+        /// <summary>
+        /// Linhas que cabem nas informações complementares abaixo do quadro que fecha em <paramref name="fimQuadros"/>.
+        /// </summary>
+        private int LinhasDisponiveisInformacoes(float fimQuadros)
+        {
+            float primeira = fimQuadros + 2.4F + 4.3F;
+            float limite = _ExibirCanhoto ? LimiteInformacoesComCanhoto : LimiteInformacoesSemCanhoto;
+            return primeira > limite ? 0 : (int)((limite - primeira) / LinhaTexto) + 1;
+        }
+
+        /// <summary>
+        /// Uma linha das informações do contribuinte (ou em branco, como na DANFSe oficial) mais as linhas fixas.
+        /// </summary>
+        private int LinhasMinimasInformacoesComplementares()
+        {
+            String fixas;
+            SepararInformacoesComplementares(ViewModel.InformacoesComplementares, out fixas);
+            return ViewModel.InformacoesComplementares == null ? 0 : 1 + ContarLinhas(fixas, Direita - Esquerda - 2 * Recuo, _Valor);
+        }
+
+        /// <summary>
+        /// A primeira linha lógica é a das informações do contribuinte; as seguintes (totais aproximados dos tributos,
+        /// percentual do Simples Nacional) são fixas e não podem ser cortadas (NT 008, item 2.4.5).
+        /// </summary>
+        private static String SepararInformacoesComplementares(String texto, out String fixas)
+        {
+            fixas = null;
+            if (texto == null) return null;
+
+            // Procura o início das linhas fixas montadas pelo DanfseViewModelCreator, e não a primeira quebra de linha,
+            // porque o texto do contribuinte pode ter quebras (ex.: informações do município).
+            int quebra = -1;
+            foreach (var marca in new[] { "\nTotais aproximados dos Tributos", "\nPercentual aproximado dos tributos do Simples Nacional" })
+            {
+                int i = texto.IndexOf(marca, StringComparison.Ordinal);
+                if (i >= 0 && (quebra < 0 || i < quebra)) quebra = i;
+            }
+            if (quebra < 0) return texto;
+
+            fixas = texto.Substring(quebra + 1);
+            return texto.Substring(0, quebra);
+        }
+
+        private static int ContarLinhas(String texto, float largura, Fonte fonte)
+        {
+            if (String.IsNullOrEmpty(texto)) return 0;
+
+            int total = 0;
+            foreach (var paragrafo in texto.Replace("\r", "").Split('\n'))
+            {
+                if (paragrafo.Trim().Length == 0) { total++; continue; }
+
+                var bloco = new TextBlock(paragrafo, fonte) { Width = largura };
+                if (bloco.Height > 0) total += bloco.Lines.Count();
+            }
+            return total;
+        }
+
+        #endregion
+
         #region Quadros
 
         private float QuadroPrestador(float y)
@@ -229,13 +354,13 @@ namespace DanfeSharp.NFSe
 
             r += EntreLinhas + extra;
             extra = Maior(
-                Campo(0, 2, r, "Nome / Nome Empresarial", p.Nome),
+                Campo(0, 2, r, "Nome / Nome Empresarial", DanfseViewModelCreator.Limitar(p.Nome, ReticenciasNomeEndereco)),
                 Campo(2, 1, r, "Município / Sigla UF", p.Municipio),
                 Campo(3, 1, r, "Código IBGE / CEP", p.CodigoIbgeCep));
 
             r += EntreLinhas + extra;
             extra = Maior(
-                Campo(0, 2, r, "Endereço", p.Endereco),
+                Campo(0, 2, r, "Endereço", DanfseViewModelCreator.Limitar(p.Endereco, ReticenciasNomeEndereco)),
                 Campo(2, 2, r, "E-mail", p.Email));
 
             return r + EntreLinhas + extra;
@@ -260,7 +385,7 @@ namespace DanfeSharp.NFSe
 
             float rotulo = ultima + 4F;
             Texto("Descrição do Serviço", ColunaX(0), rotulo, _Rotulo);
-            ultima = Paragrafo(Valor(DanfseViewModelCreator.Limitar(m.DescricaoServico, 1297)), ColunaX(0), rotulo + ValorAposRotulo, Direita - Esquerda - 2 * Recuo, _Valor, LinhaTexto, 12);
+            ultima = Paragrafo(Valor(DanfseViewModelCreator.Limitar(m.DescricaoServico, 1297)), ColunaX(0), rotulo + ValorAposRotulo, Direita - Esquerda - 2 * Recuo, _Valor, LinhaTexto, _LinhasDescricao);
 
             return FecharQuadroNoValor(ultima);
         }
@@ -391,10 +516,26 @@ namespace DanfeSharp.NFSe
             float titulo = y + 2.4F;
             Texto("INFORMAÇÕES COMPLEMENTARES", ColunaX(0), titulo, _TituloQuadro);
 
-            // O texto ocupa o espaço até o canhoto.
+            // O texto ocupa o espaço até o canhoto (ou até o rodapé, sem o canhoto). As linhas fixas (totais aproximados
+            // dos tributos) ficam sempre no fim; o corte com reticências é feito só nas informações do contribuinte.
             float primeira = titulo + 4.3F;
-            int maximo = Math.Max(1, (int)((TopoCanhoto - 2F - primeira) / LinhaTexto) + 1);
-            Paragrafo(ViewModel.InformacoesComplementares, ColunaX(0), primeira, Direita - Esquerda - 2 * Recuo, _Valor, LinhaTexto, maximo);
+            float largura = Direita - Esquerda - 2 * Recuo;
+            int maximo = Math.Max(1, LinhasDisponiveisInformacoes(y));
+
+            String fixas;
+            String contribuinte = SepararInformacoesComplementares(ViewModel.InformacoesComplementares, out fixas);
+            if (contribuinte == null) return;
+
+            int linhasFixas = ContarLinhas(fixas, largura, _Valor);
+            int linhasContribuinte = Math.Max(1, maximo - linhasFixas);
+
+            // Sem informações do contribuinte, a primeira linha fica em branco, como na DANFSe oficial.
+            float ultima = contribuinte.Trim().Length == 0
+                ? primeira
+                : Paragrafo(contribuinte, ColunaX(0), primeira, largura, _Valor, LinhaTexto, linhasContribuinte);
+
+            if (linhasFixas > 0)
+                Paragrafo(fixas, ColunaX(0), ultima + LinhaTexto, largura, _Valor, LinhaTexto, linhasFixas);
         }
 
         private void DesenharCanhoto()
@@ -437,6 +578,8 @@ namespace DanfeSharp.NFSe
 
         private void TituloQuadro(String titulo, float y)
         {
+            if (_SoMedir) return;
+
             // Títulos dos blocos com fundo cinza claro (NT 008, item 2.2.3). A linha do bloco é redesenhada por cima do
             // fundo, como na DANFSe oficial; senão, ao rasterizar, o fundo cobre metade da linha e ela parece mais fina.
             Sombrear(new RectangleF(Esquerda, y + 0.1F, LarguraColuna, EntreLinhas));
@@ -449,6 +592,8 @@ namespace DanfeSharp.NFSe
         /// </summary>
         private void Sombrear(RectangleF area)
         {
+            if (_SoMedir) return;
+
             _Gfx.BeginLocalState();
             _Gfx.SetFillColor(0.95, 0.95, 0.95);
             _Gfx.DrawRectangle(area);
@@ -473,6 +618,8 @@ namespace DanfeSharp.NFSe
 
         private void LinhaHorizontal(float y)
         {
+            if (_SoMedir) return;
+
             _Gfx.SetLineWidth(0.5F);
             _Gfx.DrawLine(new PointF(Esquerda, y), new PointF(Direita, y));
             _Gfx.Stroke();
@@ -504,7 +651,7 @@ namespace DanfeSharp.NFSe
         /// </summary>
         private void Texto(String texto, float x, float baseLinha, Fonte fonte, float largura = 0)
         {
-            if (String.IsNullOrEmpty(texto)) return;
+            if (_SoMedir || String.IsNullOrEmpty(texto)) return;
 
             if (largura > 0 && fonte.MedirLarguraTexto(texto) > largura)
             {

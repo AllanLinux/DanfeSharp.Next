@@ -23,6 +23,15 @@ namespace DanfeSharp
         public List<String> Lines { get; private set; }
         private float? _Height;
 
+        /// <summary>
+        /// Marcador no início de uma linha do texto para alinhá-la à direita, independentemente de
+        /// <see cref="AlinhamentoHorizontal"/> (ex.: a linha do NCM e do cClassTrib na descrição do item).
+        /// </summary>
+        public const char MarcadorAlinharDireita = '\u0002';
+
+        private readonly HashSet<int> _ParagrafosDireita = new HashSet<int>();
+        private readonly List<bool> _LinhasDireita = new List<bool>();
+
         public override float Width { get => base.Width; set { base.Width = value; _Height = null; } }
         public AlinhamentoHorizontal AlinhamentoHorizontal { get; set; }
 
@@ -47,9 +56,10 @@ namespace DanfeSharp
 
             float y = Y;
 
-            foreach (var item in Lines)
+            for (int i = 0; i < Lines.Count; i++)
             {
-                gfx.DrawString(item, new RectangleF(X, y, Width, _Height.Value), Fonte, AlinhamentoHorizontal, AlinhamentoVertical.Topo);
+                var ah = i < _LinhasDireita.Count && _LinhasDireita[i] ? AlinhamentoHorizontal.Direita : AlinhamentoHorizontal;
+                gfx.DrawString(Lines[i], new RectangleF(X, y, Width, _Height.Value), Fonte, ah, AlinhamentoVertical.Topo);
                 y += Fonte.AlturaLinha;
             }
         }
@@ -124,10 +134,12 @@ namespace DanfeSharp
         private void CalculateLines()
         {
             Lines.Clear();
+            _LinhasDireita.Clear();
 
             for (int i = 0; i < Blocks.Count; i++)
             {
                 CalculateBlocks(Blocks[i], BlocksW[i]);
+                while (_LinhasDireita.Count < Lines.Count) _LinhasDireita.Add(_ParagrafosDireita.Contains(i));
             }
 
             _Height = Lines.Count * Fonte.AlturaLinha;
@@ -139,7 +151,14 @@ namespace DanfeSharp
 
             for (int i = 0; i < lines.Length; i++)
             {
-                var line = lines[i].Trim();
+                var line = lines[i];
+                if (line.Length > 0 && line[0] == MarcadorAlinharDireita)
+                {
+                    _ParagrafosDireita.Add(i);
+                    line = line.Substring(1);
+                }
+
+                line = line.Trim();
                 var blocks = Regex.Split(line, @"(\s)");
                 var blocksW = new float[blocks.Length];
 

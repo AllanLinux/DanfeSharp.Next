@@ -229,14 +229,38 @@ namespace DanfeSharp.Modelo
 
         /// <summary>
         /// Usa o leiaute da Reforma Tributária (NT 2026.010): CRT no quadro do emitente, quadro "Total do IBS/CBS/IS" e
-        /// tributos do IBS, CBS e IS na tabela de produtos. Quando nulo, o leiaute é usado se a nota possuir IBS, CBS ou IS.
+        /// tributos do IBS, CBS e IS na tabela de produtos. É o leiaute padrão para todas as notas, de qualquer data, com ou
+        /// sem IBS, CBS e IS (nulo ou true). Defina false para gerar no leiaute anterior à NT.
         /// </summary>
         public bool? ExibirLeiauteReformaTributaria { get; set; } = null;
 
         /// <summary>
-        /// Indica se o leiaute da Reforma Tributária (NT 2026.010) será usado.
+        /// Usa a fonte Arial, sem serifa, como nos modelos de referência da NT 2026.010. Padrão: false, Times New Roman,
+        /// conforme o item 7.7 do Manual do DANFE (Times New Roman ou Courier New).
         /// </summary>
-        public bool UsarLeiauteReformaTributaria => ExibirLeiauteReformaTributaria ?? (CalculoImposto.PossuiIbsCbsIs || Produtos.Exists(p => p.PossuiIbsCbsIs));
+        public bool UsarFonteArial { get; set; } = false;
+
+        /// <summary>
+        /// <para>Texto do QR Code da NF-e (NT 2026.010 item 4.5)</para>
+        /// <para>Tag qrCode - ZX02</para>
+        /// </summary>
+        public String QrCode { get; set; }
+
+        /// <summary>
+        /// Exibe o quadro do QR Code ao lado dos dados adicionais quando a nota possuir a tag qrCode.
+        /// </summary>
+        public bool ExibirQrCode { get; set; } = true;
+
+        /// <summary>
+        /// Indica se o quadro do QR Code será desenhado.
+        /// </summary>
+        public bool UsarQrCode => ExibirQrCode && !String.IsNullOrWhiteSpace(QrCode);
+
+        /// <summary>
+        /// Indica se o leiaute da Reforma Tributária (NT 2026.010) será usado: sempre, salvo
+        /// <see cref="ExibirLeiauteReformaTributaria"/> = false.
+        /// </summary>
+        public bool UsarLeiauteReformaTributaria => ExibirLeiauteReformaTributaria ?? true;
 
 
         #endregion
@@ -286,10 +310,24 @@ namespace DanfeSharp.Modelo
             return DanfeViewModelCreator.CreateFromXmlString(xml);
         }
 
+        /// <summary>
+        /// Número da nota como impresso no canhoto e no quadro do DANFE: "Nº 000.000.001" nos modelos da NT 2026.010.
+        /// </summary>
+        public String TextoNumeroNf => (UsarLeiauteReformaTributaria ? "Nº " : "Nº.: ") + NfNumero.ToString(Formatador.FormatoNumeroNF);
+
+        /// <summary>
+        /// Série da nota como impressa no canhoto e no quadro do DANFE: "SÉRIE 001" nos modelos da NT 2026.010.
+        /// </summary>
+        public String TextoSerieNf => UsarLeiauteReformaTributaria ? $"SÉRIE {NfSerie:000}" : $"Série: {NfSerie}";
+
         public virtual String TextoRecebimento
         {
             get
             {
+                // Texto do canhoto nos modelos de referência da NT 2026.010.
+                if (UsarLeiauteReformaTributaria)
+                    return $"RECEBEMOS DE {Emitente.RazaoSocial?.ToUpperInvariant()} OS PRODUTOS/SERVIÇOS CONSTANTES DA NOTA FISCAL ELETRÔNICA INDICADA AO LADO";
+
                 return $"Recebemos de {Emitente.RazaoSocial} os produtos e/ou serviços constantes na Nota Fiscal Eletrônica indicada {(Orientacao == Orientacao.Retrato ? "abaixo" : "ao lado" )}. Emissão: {DataHoraEmissao.Formatar()} Valor Total: R$ {CalculoImposto.ValorTotalNota.Formatar()} Destinatário: {Destinatario.RazaoSocial}";
             }
         }

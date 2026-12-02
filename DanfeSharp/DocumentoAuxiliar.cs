@@ -37,6 +37,16 @@ namespace DanfeSharp
         }
 
         /// <summary>
+        /// Troca a família das fontes do documento. Deve ser chamado antes de criar os estilos e os blocos.
+        /// </summary>
+        internal void DefinirFontes(FamiliaFonte regular, FamiliaFonte negrito, FamiliaFonte italico)
+        {
+            FonteRegular = regular ?? throw new ArgumentNullException(nameof(regular));
+            FonteNegrito = negrito ?? throw new ArgumentNullException(nameof(negrito));
+            FonteItalico = italico ?? throw new ArgumentNullException(nameof(italico));
+        }
+
+        /// <summary>
         /// Texto da assinatura impressa no rodapé dos documentos.
         /// </summary>
         public const String TextoAssinatura = "Impresso com DanfeSharp.Next";

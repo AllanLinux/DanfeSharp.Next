@@ -49,6 +49,15 @@ namespace DanfeSharp
             return this;
         }
 
+        /// <summary>
+        /// Coluna de pares "rótulo / valor" ligados por pontos (<see cref="CelulaRotuloValor"/>).
+        /// </summary>
+        public Tabela ComColunaRotuloValor(float larguraP, params String[] cabecalho)
+        {
+            Colunas.Add(new TabelaColuna(cabecalho, larguraP, AlinhamentoHorizontal.Direita) { RotuloValor = true });
+            return this;
+        }
+
         public void AdicionarLinha(List<String> linha)
         {
             if (linha.Count != Colunas.Count) throw new ArgumentException(nameof(linha));
@@ -64,8 +73,75 @@ namespace DanfeSharp
             var w = (100F - sw) / (float)Colunas.Where(x => x.PorcentagemLargura == 0).Count();
 
             foreach (var c in Colunas.Where(x => x.PorcentagemLargura == 0))
+            {
                 c.PorcentagemLargura = w;
+                c.Flexivel = true;
+            }
 
+        }
+
+        // Menor fatia que as colunas flexíveis mantêm ao ceder espaço para os valores.
+        private const float PorcentagemMinimaFlexivel = 15F;
+
+        private bool _LargurasAjustadasAoConteudo;
+
+        /// <summary>
+        /// Alarga as colunas alinhadas à direita (valores) cujo conteúdo não cabe em uma linha, tirando o espaço
+        /// das colunas flexíveis. Assim um valor como 1.920.405,15 não é quebrado no meio.
+        /// </summary>
+        private void AjustarLargurasAoConteudo()
+        {
+            if (_LargurasAjustadasAoConteudo || Width <= 0) return;
+            _LargurasAjustadasAoConteudo = true;
+
+            var flexiveis = Colunas.Where(c => c.Flexivel).ToList();
+            if (flexiveis.Count == 0) return;
+
+            // Mesma folga usada ao desenhar a célula, mais uma margem para arredondamentos da medição.
+            float folga = 2F * Estilo.PaddingHorizontal + 0.3F;
+            float faltando = 0;
+
+            for (int i = 0; i < Colunas.Count; i++)
+            {
+                var c = Colunas[i];
+                if (c.Flexivel || c.AlinhamentoHorizontal != AlinhamentoHorizontal.Direita) continue;
+
+                float maior = c.RotuloValor
+                    ? Linhas.Select(l => CelulaRotuloValor.LarguraNecessaria(l[i], FonteCorpo)).DefaultIfEmpty(0).Max()
+                    : Linhas
+                    .Select(l => l[i])
+                    .Where(v => !String.IsNullOrEmpty(v))
+                    .SelectMany(v => v.Split('\n'))
+                    .Select(t => FonteCorpo.MedirLarguraTexto(t))
+                    .DefaultIfEmpty(0)
+                    .Max();
+
+                float necessaria = (maior + folga) * 100F / Width;
+                if (necessaria > c.PorcentagemLargura)
+                {
+                    faltando += necessaria - c.PorcentagemLargura;
+                    c.PorcentagemLargura = necessaria;
+                }
+            }
+
+            if (faltando <= 0) return;
+
+            float disponivel = flexiveis.Sum(c => Math.Max(0, c.PorcentagemLargura - PorcentagemMinimaFlexivel));
+            float retirar = Math.Min(faltando, disponivel);
+
+            foreach (var c in flexiveis)
+            {
+                float cota = disponivel > 0 ? Math.Max(0, c.PorcentagemLargura - PorcentagemMinimaFlexivel) / disponivel : 0;
+                c.PorcentagemLargura -= retirar * cota;
+            }
+
+            // Sem espaço suficiente nas flexíveis, reduz as colunas alargadas na proporção, para a soma voltar a 100%.
+            float soma = Colunas.Sum(c => c.PorcentagemLargura);
+            if (soma > 100F)
+            {
+                float fator = 100F / soma;
+                foreach (var c in Colunas) c.PorcentagemLargura *= fator;
+            }
         }
 
         private Boolean DesenharLinha(Gfx gfx)
@@ -73,7 +149,7 @@ namespace DanfeSharp
             float x = X;
             _DY1 = _DY;
 
-            TextBlock[] tb = new TextBlock[Colunas.Count];
+            DrawableBase[] tb = new DrawableBase[Colunas.Count];
 
             for (int i = 0; i < Colunas.Count; i++)
             {
@@ -82,7 +158,16 @@ namespace DanfeSharp
 
                 float w = (Width * c.PorcentagemLargura) / 100F;               
 
-                if (!String.IsNullOrWhiteSpace(v))
+                if (!String.IsNullOrWhiteSpace(v) && c.RotuloValor)
+                {
+                    tb[i] = new CelulaRotuloValor(v, FonteCorpo)
+                    {
+                        Width = w - 2F * Estilo.PaddingHorizontal,
+                        X = x + PaddingHorizontal,
+                        Y = _DY + PaddingSuperior
+                    };
+                }
+                else if (!String.IsNullOrWhiteSpace(v))
                 {
 
                     tb[i] = new TextBlock(v, FonteCorpo)
@@ -154,6 +239,7 @@ namespace DanfeSharp
             base.Draw(gfx);
             gfx.SetLineWidth(0.25F);
 
+            AjustarLargurasAoConteudo();
             DesenharCabecalho(gfx);
 
 

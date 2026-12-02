@@ -320,6 +320,9 @@ namespace DanfeSharp.Modelo
 
             model.Orientacao = ide.tpImp == 1 ? Orientacao.Retrato : Orientacao.Paisagem;
 
+            // NT 2026.010 item 4.5: QR Code do grupo ZX, exibido no DANFE quando informado no XML.
+            model.QrCode = String.IsNullOrWhiteSpace(nfe.infNFeSupl?.qrCode) ? null : nfe.infNFeSupl.qrCode.Trim();
+
             var infProt = procNfe.protNFe.infProt;
             model.CodigoStatusReposta = infProt.cStat;
             model.DescricaoStatusReposta = infProt.xMotivo;

@@ -14,9 +14,12 @@ namespace DanfeSharp.Blocos
         {
             var transportadora = viewModel.Transportadora;
 
+            // Rótulos e formatos dos modelos de referência da NT 2026.010 no leiaute da Reforma Tributária.
+            bool rtc = viewModel.UsarLeiauteReformaTributaria;
+
             AdicionarLinhaCampos()
                 .ComCampo(Strings.RazaoSocial, transportadora.RazaoSocial)
-                .ComCampo("Frete", transportadora.ModalidadeFreteString, AlinhamentoHorizontal.Centro)
+                .ComCampo(rtc ? "Frete por conta" : "Frete", rtc ? transportadora.ModalidadeFreteCurta : transportadora.ModalidadeFreteString, AlinhamentoHorizontal.Centro)
                 .ComCampo("Código ANTT", transportadora.CodigoAntt, AlinhamentoHorizontal.Centro)
                 .ComCampo("Placa do Veículo", transportadora.Placa, AlinhamentoHorizontal.Centro)
                 .ComCampo(Strings.UF, transportadora.VeiculoUf, AlinhamentoHorizontal.Centro)
@@ -32,16 +35,34 @@ namespace DanfeSharp.Blocos
 
             var l = (float)(LarguraCampoCodigoAntt + LarguraCampoPlacaVeiculo + LarguraCampoUf + LarguraCampoCnpj) / 3F;
 
-            AdicionarLinhaCampos()
-                .ComCampoNumerico(Strings.Quantidade, transportadora.QuantidadeVolumes, 3)
-                .ComCampo("Espécie", transportadora.Especie)
-                .ComCampo("Marca", transportadora.Marca)
-                .ComCampo("Numeração", transportadora.Numeracao)
-                .ComCampoNumerico("Peso Bruto", transportadora.PesoBruto, 3)
-                .ComCampoNumerico("Peso Líquido", transportadora.PesoLiquido, 3)
-                .ComLarguras(20F / 200F * 100, 0, 0, l, l, l);
+            var linhaVolumes = AdicionarLinhaCampos();
 
+            if (rtc)
+            {
+                // A quantidade de volumes (qVol) é inteira; os pesos levam a unidade, como nos modelos.
+                linhaVolumes
+                    .ComCampoNumerico(Strings.Quantidade, transportadora.QuantidadeVolumes, 0)
+                    .ComCampo("Espécie", transportadora.Especie)
+                    .ComCampo("Marca", transportadora.Marca)
+                    .ComCampo("Numeração", transportadora.Numeracao)
+                    .ComCampo("Peso Bruto", Peso(transportadora.PesoBruto), AlinhamentoHorizontal.Direita)
+                    .ComCampo("Peso Líquido", Peso(transportadora.PesoLiquido), AlinhamentoHorizontal.Direita);
+            }
+            else
+            {
+                linhaVolumes
+                    .ComCampoNumerico(Strings.Quantidade, transportadora.QuantidadeVolumes, 3)
+                    .ComCampo("Espécie", transportadora.Especie)
+                    .ComCampo("Marca", transportadora.Marca)
+                    .ComCampo("Numeração", transportadora.Numeracao)
+                    .ComCampoNumerico("Peso Bruto", transportadora.PesoBruto, 3)
+                    .ComCampoNumerico("Peso Líquido", transportadora.PesoLiquido, 3);
+            }
+
+            linhaVolumes.ComLarguras(20F / 200F * 100, 0, 0, l, l, l);
         }
+
+        private static string Peso(double? kg) => kg.HasValue ? kg.Formatar("N3") + " kg" : null;
 
         public override PosicaoBloco Posicao => PosicaoBloco.Topo;
         public override string Cabecalho => "Transportador / Volumes Transportados";

@@ -38,7 +38,8 @@ namespace DanfeSharp.Blocos
 
             if (!String.IsNullOrWhiteSpace(Cabecalho))
             {
-                MainVerticalStack.Add(new CabecalhoBloco(estilo, Cabecalho));
+                // Nos modelos da NT 2026.010, o título fica em negrito dentro da borda do quadro.
+                MainVerticalStack.Add(new CabecalhoBloco(estilo, Cabecalho) { Emoldurado = viewModel.UsarLeiauteReformaTributaria });
             }
         }
 

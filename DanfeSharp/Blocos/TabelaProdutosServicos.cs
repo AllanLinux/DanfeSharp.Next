@@ -17,7 +17,7 @@ namespace DanfeSharp.Blocos
         public TabelaProdutosServicos(DanfeViewModel viewModel, Estilo estilo) : base(estilo)
         {
             ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
-            CabecalhoBloco = new CabecalhoBloco(estilo, "DADOS DOS PRODUTOS / SERVIÇOS");
+            CabecalhoBloco = new CabecalhoBloco(estilo, "DADOS DOS PRODUTOS / SERVIÇOS") { Emoldurado = viewModel.UsarLeiauteReformaTributaria };
 
             var ad = AlinhamentoHorizontal.Direita;
             var ac = AlinhamentoHorizontal.Centro;
@@ -164,33 +164,37 @@ namespace DanfeSharp.Blocos
             var ae = AlinhamentoHorizontal.Esquerda;
             String rotuloCst = ViewModel.Emitente.CRT == "3" ? "CST" : "CSOSN";
 
+            // Os modelos de referência da NT 2026.010 não têm a coluna do código do produto: ele vai junto do NCM e
+            // do cClassTrib, na última linha da descrição, o que deixa mais largura para a descrição.
             Tabela
-            .ComColuna(6.5F, ac, "CÓDIGO", "PRODUTO")
             .ComColuna(0, ae, "DESCRIÇÃO DO PRODUTO / SERVIÇO")
             .ComColuna(6.5F, ae, "CST /", "CFOP")
             .ComColuna(5.5F, ad, "QTD /", "UN")
             .ComColuna(5.5F, ad, "VLR", "UNIT")
             .ComColuna(6F, ad, "VLR", "TOTAL")
-            .ComColuna(10F, ad, "BASES DE", "CÁLCULO")
-            .ComColuna(17F, ad, "ALÍQUOTAS")
-            .ComColuna(17F, ad, "VALOR DOS", "TRIBUTOS");
+            // Nome do tributo à esquerda e valor à direita, ligados por pontos, como nos modelos da NT 2026.010.
+            .ComColunaRotuloValor(11F, "BASES DE", "CÁLCULO")
+            .ComColunaRotuloValor(17F, "ALÍQUOTAS")
+            .ComColunaRotuloValor(19F, "VALOR DOS", "TRIBUTOS");
 
             Tabela.AjustarLarguraColunas();
 
             foreach (var p in ViewModel.Produtos)
             {
                 var classificacao = new StringBuilder();
+                if (!String.IsNullOrWhiteSpace(p.Codigo)) classificacao.Append("Cód. ").Append(p.Codigo.Trim()).Append(' ');
                 if (!String.IsNullOrWhiteSpace(p.Ncm)) classificacao.Append("NCM ").Append(p.Ncm);
                 if (!String.IsNullOrWhiteSpace(p.ClassificacaoTributaria)) classificacao.Append(" cClassTrib ").Append(p.ClassificacaoTributaria);
 
+                // A linha do código, NCM e cClassTrib fica alinhada à direita, no pé da descrição, como nos modelos.
                 var descricao = p.DescricaoCompleta;
-                if (classificacao.Length > 0) descricao += "\n" + classificacao.ToString().Trim();
+                if (classificacao.Length > 0) descricao += "\n" + TextBlock.MarcadorAlinharDireita + classificacao.ToString().Trim();
 
                 var linha = new List<String>
                 {
-                    p.Codigo,
                     descricao,
-                    $"{rotuloCst} {p.OCst}\nCFOP {p.Cfop}",
+                    // Origem e CST juntos, como no "CST.....000" dos modelos da NT 2026.010.
+                    $"{rotuloCst} {p.OCst?.Replace(" ", "")}\nCFOP {p.Cfop}",
                     $"{p.Quantidade.Formatar()}\n{p.Unidade}",
                     p.ValorUnitario.Formatar(),
                     p.ValorTotal.Formatar(),
@@ -215,17 +219,18 @@ namespace DanfeSharp.Blocos
 
         private static String Tributo(String nome, double? valor, String sufixo = null)
         {
-            return valor.HasValue ? $"{nome} {valor.Formatar()}{sufixo}" : null;
+            return valor.HasValue ? $"{nome}{CelulaRotuloValor.SeparadorRotulo}{valor.Formatar()}{sufixo}" : null;
         }
 
         /// <summary>
-        /// Monta uma linha por grupo de tributos, separados por " / ", omitindo os ausentes.
+        /// Monta uma linha por grupo de tributos, separados por " / ". Grupos sem nenhum tributo são omitidos; num grupo
+        /// com um tributo ausente, a posição dele fica vazia, para os valores continuarem alinhados em colunas.
         /// </summary>
         private static String LinhasTributos(params String[][] grupos)
         {
             return String.Join("\n", grupos
-                .Select(g => String.Join(" / ", g.Where(t => t != null)))
-                .Where(l => l.Length > 0));
+                .Where(g => g.Any(t => t != null))
+                .Select(g => String.Join(CelulaRotuloValor.SeparadorPares, g.Select(t => t ?? String.Empty))));
         }
 
         public override void Draw(Gfx gfx)
