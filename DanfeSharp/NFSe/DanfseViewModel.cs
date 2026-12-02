@@ -116,6 +116,12 @@ namespace DanfeSharp.NFSe
         public ParticipanteNfseViewModel Destinatario { get; set; }
 
         /// <summary>
+        /// O destinatário é o próprio tomador/adquirente (indDest = 0, NT 009). O quadro do destinatário leva só a frase
+        /// "O DESTINATÁRIO É O PRÓPRIO TOMADOR/ADQUIRENTE DA OPERAÇÃO" (NT 008, item 2.3.2 e nota 3).
+        /// </summary>
+        public bool DestinatarioProprioTomador { get; set; }
+
+        /// <summary>
         /// Intermediário da operação, null quando não identificado.
         /// </summary>
         public ParticipanteNfseViewModel Intermediario { get; set; }

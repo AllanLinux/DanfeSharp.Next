@@ -64,6 +64,10 @@ namespace DanfeSharp.NFSe
             var chave = inf.Id != null && inf.Id.StartsWith("NFS") ? inf.Id.Substring(3) : inf.Id;
             var ibsCbsDps = dps.IBSCBS;
 
+            // NT 009 (XSD release 1): indDest fica no grupo IBSCBS da DPS. 0 = o destinatário é o próprio tomador/adquirente;
+            // nesse caso a DANFSe leva só a frase da NT 008 (item 2.3.2 e nota 3) no quadro do destinatário.
+            var destinatarioProprioTomador = Vazio(ibsCbsDps?.indDest) == "0";
+
             // NT 009 (itens 2.2 e 2.11): finNFSe e dest na raiz do infDPS; no leiaute anterior, dentro do grupo IBSCBS.
             var finalidade = dps.finNFSe ?? ibsCbsDps?.finNFSe;
 
@@ -86,7 +90,8 @@ namespace DanfeSharp.NFSe
                 Prestador = Prestador(inf.emit, dps.prest),
                 Tomador = Pessoa(dps.toma),
                 Intermediario = Pessoa(dps.interm),
-                Destinatario = Pessoa(dps.dest ?? ibsCbsDps?.dest),
+                Destinatario = destinatarioProprioTomador ? null : Pessoa(dps.dest ?? ibsCbsDps?.dest),
+                DestinatarioProprioTomador = destinatarioProprioTomador,
                 ExibirMunicipioEmissor = !(Vazio(dps.serv?.cServ?.cTribNac)?.StartsWith("99") ?? false),
             };
 
