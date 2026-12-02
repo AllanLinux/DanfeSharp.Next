@@ -88,8 +88,8 @@ namespace DanfeSharp
                 AlinhamentoVertical = AlinhamentoVertical.Topo,
                 AlinhamentoHorizontal = AlinhamentoHorizontal.Centro
             }
-            .AddLine("Nº.: " + ViewModel.NfNumero.ToString(Formatador.FormatoNumeroNF), f4)
-            .AddLine($"Série: {ViewModel.NfSerie}", f4);
+            .AddLine(ViewModel.TextoNumeroNf, f4)
+            .AddLine(ViewModel.TextoSerieNf, f4);
 
             ts.Draw(gfx);
 

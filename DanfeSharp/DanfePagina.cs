@@ -89,7 +89,10 @@ namespace DanfeSharp
 
         public void DesenharAvisoHomologacao()
         {
-            TextStack ts = new TextStack(RetanguloCorpo) { AlinhamentoVertical = AlinhamentoVertical.Centro, AlinhamentoHorizontal = AlinhamentoHorizontal.Centro, LineHeightScale = 0.9F }
+            // Quando os quadros ocupam a folha quase toda e não sobra corpo para a tabela, a marca d'água vai no centro da folha.
+            var area = RetanguloCorpo.Height >= 20F ? RetanguloCorpo : Retangulo;
+
+            TextStack ts = new TextStack(area) { AlinhamentoVertical = AlinhamentoVertical.Centro, AlinhamentoHorizontal = AlinhamentoHorizontal.Centro, LineHeightScale = 0.9F }
                         .AddLine("SEM VALOR FISCAL", Danfe.EstiloPadrao.CriarFonteRegular(48))
                         .AddLine("AMBIENTE DE HOMOLOGAÇÃO", Danfe.EstiloPadrao.CriarFonteRegular(30));
 

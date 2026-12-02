@@ -12,8 +12,14 @@ namespace DanfeSharp
         public bool PreferirNomeFantasia { get; private set; }
         public XImage Logo { get;  set; }
 
+        /// <summary>
+        /// Escreve "IDENTIFICAÇÃO DO EMITENTE" no topo do quadro quando não há logotipo. Os modelos da NT 2026.010 não têm o título.
+        /// </summary>
+        public bool ExibirTitulo { get; set; } = true;
+
         public IdentificacaoEmitente(Estilo estilo, DanfeViewModel viewModel) : this(estilo, viewModel.Emitente, viewModel.PreferirEmitenteNomeFantasia)
         {
+            ExibirTitulo = !viewModel.UsarLeiauteReformaTributaria;
         }
 
         public IdentificacaoEmitente(Estilo estilo, EmpresaViewModel emitente, bool preferirNomeFantasia) : base(estilo)
@@ -40,9 +46,12 @@ namespace DanfeSharp
 
             if (Logo == null)
             {
-                var f1 = Estilo.CriarFonteRegular(6);
-                gfx.DrawString("IDENTIFICAÇÃO DO EMITENTE", rp, f1, AlinhamentoHorizontal.Centro);
-                rp = rp.CutTop(f1.AlturaLinha);                          
+                if (ExibirTitulo)
+                {
+                    var f1 = Estilo.CriarFonteRegular(6);
+                    gfx.DrawString("IDENTIFICAÇÃO DO EMITENTE", rp, f1, AlinhamentoHorizontal.Centro);
+                    rp = rp.CutTop(f1.AlturaLinha);
+                }
             }
             else
             {

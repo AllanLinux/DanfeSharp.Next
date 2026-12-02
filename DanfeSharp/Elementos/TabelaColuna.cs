@@ -12,6 +12,16 @@ namespace DanfeSharp
         public float PorcentagemLargura { get; set; }
         public AlinhamentoHorizontal AlinhamentoHorizontal { get; private set; }
 
+        /// <summary>
+        /// Coluna criada sem largura definida, que recebe o espaço restante da tabela (a descrição do produto).
+        /// </summary>
+        public bool Flexivel { get; set; }
+
+        /// <summary>
+        /// Coluna de pares "rótulo / valor" ligados por pontos, desenhada com <see cref="CelulaRotuloValor"/>.
+        /// </summary>
+        public bool RotuloValor { get; set; }
+
         public TabelaColuna(String[] cabecalho, float porcentagemLargura, AlinhamentoHorizontal alinhamentoHorizontal = AlinhamentoHorizontal.Esquerda)
         {
             Cabecalho = cabecalho ?? throw new ArgumentNullException(nameof(cabecalho));

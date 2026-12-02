@@ -209,10 +209,19 @@ namespace DanfeSharp.Test
         }
 
         [TestMethod]
-        public void v4_SemReformaTributaria_MantemLeiauteAnterior()
+        public void v4_SemReformaTributaria_LeiauteAnteriorPorOpcao()
         {
             var model = DanfeViewModelCreator.CriarDeArquivoXml(Path.Combine(InputXmlDirectoryPrefix, "v4.00/v4_ComLocalEntrega.xml"));
+            Assert.IsTrue(model.UsarLeiauteReformaTributaria, "O novo leiaute é o padrão, mesmo sem IBS, CBS e IS.");
+
+            model.ExibirLeiauteReformaTributaria = false;
             Assert.IsFalse(model.UsarLeiauteReformaTributaria);
+
+            using (Danfe danfe = new Danfe(model))
+            {
+                danfe.Gerar();
+                danfe.Salvar(Path.Combine(OutputDirectory, "v4_ComLocalEntrega_LeiauteAnterior.pdf"));
+            }
         }
     }
 }

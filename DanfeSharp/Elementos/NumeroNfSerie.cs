@@ -33,8 +33,8 @@ namespace DanfeSharp
                 AlinhamentoVertical = AlinhamentoVertical.Centro,
                 LineHeightScale = 1F
             }
-            .AddLine($"Nº.: {NfNumero}", f2)
-            .AddLine($"Série: {NfSerie}", f2);
+            .AddLine(NfNumero, f2)
+            .AddLine(NfSerie, f2);
 
             ts.Draw(gfx);
 

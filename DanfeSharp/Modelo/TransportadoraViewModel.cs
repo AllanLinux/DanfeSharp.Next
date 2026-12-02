@@ -75,6 +75,43 @@ namespace DanfeSharp.Modelo
         /// </summary>
         public Double? PesoBruto { get; set; }
 
+        /// <summary>
+        /// Verdadeiro quando há dados de transporte ou volumes a apresentar. Com frete 9 (sem ocorrência de transporte)
+        /// e nenhum outro dado, é falso (NT 2026.010 item 4.4).
+        /// </summary>
+        public bool PossuiDadosTransporte
+        {
+            get
+            {
+                bool Texto(String s) => !String.IsNullOrWhiteSpace(s);
+
+                return ModalidadeFrete != 9
+                    || Texto(RazaoSocial) || Texto(CnpjCpf) || Texto(Ie) || Texto(EnderecoLogadrouro) || Texto(Municipio)
+                    || Texto(CodigoAntt) || Texto(Placa) || Texto(Especie) || Texto(Marca) || Texto(Numeracao)
+                    || QuantidadeVolumes > 0 || PesoBruto > 0 || PesoLiquido > 0;
+            }
+        }
+
+        /// <summary>
+        /// Modalidade do frete no formato dos modelos da NT 2026.010, campo "Frete por conta": "0 - Remetente".
+        /// </summary>
+        public String ModalidadeFreteCurta
+        {
+            get
+            {
+                switch (ModalidadeFrete)
+                {
+                    case 0: return "0 - Remetente";
+                    case 1: return "1 - Destinatário";
+                    case 2: return "2 - Terceiros";
+                    case 3: return "3 - Próprio, por conta do Remetente";
+                    case 4: return "4 - Próprio, por conta do Destinatário";
+                    case 9: return "9 - Sem Ocorrência de Transporte";
+                    default: return $"({ModalidadeFrete})";
+                }
+            }
+        }
+
         public String ModalidadeFreteString
         {
             get

@@ -14,7 +14,7 @@ distribuído como o pacote `DanfeSharp.Next`. Os PDFs são escritos com a biblio
 
 | Documento | Classe | Observações |
 |---|---|---|
-| DANFE da NF-e (modelo 55) | `DanfeSharp.Danfe` | Retrato e paisagem. Leiaute da Reforma Tributária (NT 2026.010) com IBS, CBS e IS quando a nota os possui |
+| DANFE da NF-e (modelo 55) | `DanfeSharp.Danfe` | Retrato e paisagem. Leiaute da Reforma Tributária (NT 2026.010) em todas as notas, com QR Code quando informado; o leiaute anterior fica disponível por opção |
 | DANFE NFC-e (modelo 65) | `DanfeSharp.NFCe.Danfce` | Bobina de 80 mm ou 58 mm, com QR Code. Aceita NFC-e em contingência offline, ainda sem protocolo |
 | Eventos da NF-e e da NFC-e | `DanfeSharp.Eventos.DocumentoEvento` | Carta de correção (CC-e), cancelamento, cancelamento por substituição e demais eventos |
 | DACTE do CT-e 4.00 (modelo 57) | `DanfeSharp.CTe.Dacte` | Com QR Code, IBS e CBS quando informados e documentos originários em várias folhas |
@@ -197,7 +197,8 @@ ser trocada em `modelo.Orientacao`.
 | Propriedade de `DanfeViewModel` | Padrão | Efeito |
 |---|---|---|
 | `Orientacao` | do XML | `Orientacao.Retrato` ou `Orientacao.Paisagem` |
-| `ExibirLeiauteReformaTributaria` | automático | `null` usa o leiaute da NT 2026.010 só quando a nota tem IBS, CBS ou IS; `true` ou `false` força |
+| `ExibirLeiauteReformaTributaria` | `null` (novo leiaute) | `null` ou `true` usa o leiaute da NT 2026.010 em todas as notas, com ou sem IBS, CBS e IS; `false` gera no leiaute anterior |
+| `ExibirQrCode` | `true` | Exibe o QR Code (`infNFeSupl/qrCode`) ao lado dos dados adicionais, quando a nota o possuir |
 | `PreferirEmitenteNomeFantasia` | `true` | Mostra o nome fantasia do emitente no lugar da razão social |
 | `ExibirPisConfins` | `true` | Exibe os valores de PIS e COFINS |
 | `ExibirIcmsInterestadual` | `true` | Exibe os valores de ICMS interestadual (DIFAL) |

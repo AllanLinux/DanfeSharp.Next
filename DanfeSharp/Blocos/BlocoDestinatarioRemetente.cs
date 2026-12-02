@@ -13,8 +13,11 @@ namespace DanfeSharp.Blocos
         {
             var destinatario = viewModel.Destinatario;
 
+            // Rótulos dos modelos de referência da NT 2026.010 no leiaute da Reforma Tributária.
+            bool rtc = viewModel.UsarLeiauteReformaTributaria;
+
             AdicionarLinhaCampos()
-            .ComCampo(Strings.RazaoSocial, destinatario.RazaoSocial)
+            .ComCampo(rtc ? "Nome / Razão Social" : Strings.RazaoSocial, destinatario.RazaoSocial)
             .ComCampo(Strings.CnpjCpf, Formatador.FormatarCpfCnpj(destinatario.CnpjCpf), AlinhamentoHorizontal.Centro)
             .ComCampo("Data de Emissão", viewModel.DataHoraEmissao.Formatar(), AlinhamentoHorizontal.Centro)
             .ComLarguras(0, 45F * Proporcao, 30F * Proporcao);
@@ -23,7 +26,7 @@ namespace DanfeSharp.Blocos
             .ComCampo(Strings.Endereco, destinatario.EnderecoLinha1)
             .ComCampo(Strings.BairroDistrito, destinatario.EnderecoBairro)
             .ComCampo(Strings.Cep, Formatador.FormatarCEP(destinatario.EnderecoCep), AlinhamentoHorizontal.Centro)
-            .ComCampo("Data Entrada / Saída", ViewModel.DataSaidaEntrada.Formatar(), AlinhamentoHorizontal.Centro)
+            .ComCampo(rtc ? "Data de Entrada / Saída" : "Data Entrada / Saída", ViewModel.DataSaidaEntrada.Formatar(), AlinhamentoHorizontal.Centro)
             .ComLarguras(0, 45F * Proporcao, 25F * Proporcao, 30F * Proporcao);
 
             AdicionarLinhaCampos()
@@ -31,7 +34,7 @@ namespace DanfeSharp.Blocos
             .ComCampo(Strings.FoneFax, Formatador.FormatarTelefone(destinatario.Telefone), AlinhamentoHorizontal.Centro)
             .ComCampo(Strings.UF, destinatario.EnderecoUf, AlinhamentoHorizontal.Centro)
             .ComCampo(Strings.InscricaoEstadual, destinatario.Ie, AlinhamentoHorizontal.Centro)
-            .ComCampo("Hora Entrada / Saída", ViewModel.HoraSaidaEntrada.Formatar(), AlinhamentoHorizontal.Centro)
+            .ComCampo(rtc ? "Hora de Saída" : "Hora Entrada / Saída", ViewModel.HoraSaidaEntrada.Formatar(), AlinhamentoHorizontal.Centro)
             .ComLarguras(0, 35F * Proporcao, 7F * Proporcao, 40F * Proporcao, 30F * Proporcao);
         }
 

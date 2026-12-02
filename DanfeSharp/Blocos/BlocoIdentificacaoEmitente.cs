@@ -40,15 +40,18 @@ namespace DanfeSharp.Blocos
 
             MainVerticalStack.Add(fl);
 
+            // Rótulos dos modelos de referência da NT 2026.010 no leiaute da Reforma Tributária.
+            bool rtc = ViewModel.UsarLeiauteReformaTributaria;
+
             AdicionarLinhaCampos()
                 .ComCampo("Natureza da operação", ViewModel.NaturezaOperacao)
-                .ComCampo("Protocolo de autorização", ViewModel.ProtocoloAutorizacao, AlinhamentoHorizontal.Centro)
+                .ComCampo(rtc ? "Protocolo de autorização de uso" : "Protocolo de autorização", ViewModel.ProtocoloAutorizacao, AlinhamentoHorizontal.Centro)
                 .ComLarguras(0, 46.5F);
 
             AdicionarLinhaCampos()
                 .ComCampo("Inscrição Estadual", ViewModel.Emitente.Ie, AlinhamentoHorizontal.Centro)
-                .ComCampo("Inscrição Estadual do Subst. Tributário", ViewModel.Emitente.IeSt, AlinhamentoHorizontal.Centro)
-                .ComCampo("Cnpj", Formatador.FormatarCnpj(ViewModel.Emitente.CnpjCpf), AlinhamentoHorizontal.Centro)
+                .ComCampo(rtc ? "Inscrição Estadual do Substituto Tributário" : "Inscrição Estadual do Subst. Tributário", ViewModel.Emitente.IeSt, AlinhamentoHorizontal.Centro)
+                .ComCampo(rtc ? "CNPJ / CPF" : "Cnpj", Formatador.FormatarCpfCnpj(ViewModel.Emitente.CnpjCpf), AlinhamentoHorizontal.Centro)
                 .ComLargurasIguais();
 
             if (ViewModel.UsarLeiauteReformaTributaria)
@@ -58,7 +61,7 @@ namespace DanfeSharp.Blocos
                 AdicionarLinhaCampos()
                     .ComCampo("Código do Regime Tributário", ViewModel.Emitente.CrtDescricao, AlinhamentoHorizontal.Centro)
                     .ComCampo("Tipo de Regime de Apuração do IBS e da CBS", null, AlinhamentoHorizontal.Centro)
-                    .ComLarguras(100F / 3F, 0);
+                    .ComLarguras(50F, 0);
             }
 
         }

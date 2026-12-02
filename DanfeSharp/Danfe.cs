@@ -48,16 +48,23 @@ namespace DanfeSharp
                 AdicionarBloco<BlocoTotalProdutosNota>(estiloTotais);
                 AdicionarBloco<BlocoTotalIcmsIpi>(estiloTotais);
                 AdicionarBloco<BlocoTotalIbsCbsIs>(estiloTotais);
+
+                // Nos modelos da NT 2026.010, o Cálculo do ISSQN vem logo após os totais, antes do transportador.
+                if (ViewModel.CalculoIssqn.Mostrar)
+                    AdicionarBloco<BlocoCalculoIssqn>();
             }
             else
             {
                 AdicionarBloco<BlocoCalculoImposto>(estiloTotais);
             }
 
-            AdicionarBloco<BlocoTransportador>();
+            // NT 2026.010 item 4.4: no leiaute da Reforma Tributária, o quadro só aparece com dados de transporte ou volumes.
+            if (!ViewModel.UsarLeiauteReformaTributaria || ViewModel.Transportadora.PossuiDadosTransporte)
+                AdicionarBloco<BlocoTransportador>();
+
             AdicionarBloco<BlocoDadosAdicionais>(CriarEstilo(tFonteCampoConteudo: 8));
 
-            if(ViewModel.CalculoIssqn.Mostrar)
+            if (ViewModel.CalculoIssqn.Mostrar && !ViewModel.UsarLeiauteReformaTributaria)
                 AdicionarBloco<BlocoCalculoIssqn>();
 
             DefinirMetadados("DANFE", "DANFE (Documento auxiliar da NFe)", ViewModel.ChaveAcesso);
@@ -74,8 +81,20 @@ namespace DanfeSharp
                     
             while (true)
             {
-                DanfePagina p = CriarPagina();                   
-               
+                DanfePagina p = CriarPagina();
+
+                // Quando os quadros ocupam a primeira folha quase toda (paisagem com muitas duplicatas, por exemplo),
+                // a tabela de produtos começa na folha seguinte, em vez de ser desenhada num espaço sem altura.
+                if (p.RetanguloCorpo.Height < AlturaMinimaTabela)
+                {
+                    if (Paginas.Count > 1)
+                        throw new InvalidOperationException("Os quadros do DANFE não deixam espaço para a tabela de produtos.");
+
+                    p.Gfx.Stroke();
+                    p.Gfx.Flush();
+                    continue;
+                }
+
                 tabela.SetPosition(p.RetanguloCorpo.Location);
                 tabela.SetSize(p.RetanguloCorpo.Size);
                 tabela.Draw(p.Gfx);
@@ -95,6 +114,9 @@ namespace DanfeSharp
             _FoiGerado = true;
 
         }
+
+        // Altura mínima, em mm, para desenhar a tabela de produtos: o cabeçalho e ao menos um item.
+        private const float AlturaMinimaTabela = 20F;
 
         private DanfePagina CriarPagina()
         {
