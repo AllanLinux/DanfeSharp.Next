@@ -112,6 +112,19 @@ namespace DanfeSharp.Test
         }
 
         [TestMethod]
+        public void FonteArial_RetratoEPaisagem()
+        {
+            var model = Ler("v4_ReformaTributaria.xml");
+            model.UsarFonteArial = true;
+            Gerar(model, "Arial_Retrato");
+
+            var paisagem = Ler("v4_ReformaTributaria.xml");
+            paisagem.UsarFonteArial = true;
+            paisagem.Orientacao = Orientacao.Paisagem;
+            Gerar(paisagem, "Arial_Paisagem");
+        }
+
+        [TestMethod]
         public void RotulosDosModelosDaNt()
         {
             var model = Ler("v4_ReformaTributaria.xml");

@@ -198,6 +198,7 @@ ser trocada em `modelo.Orientacao`.
 |---|---|---|
 | `Orientacao` | do XML | `Orientacao.Retrato` ou `Orientacao.Paisagem` |
 | `ExibirLeiauteReformaTributaria` | `null` (novo leiaute) | `null` ou `true` usa o leiaute da NT 2026.010 em todas as notas, com ou sem IBS, CBS e IS; `false` gera no leiaute anterior |
+| `UsarFonteArial` | `false` | Usa a fonte Arial, como nos modelos da NT 2026.010, no lugar da Times New Roman |
 | `ExibirQrCode` | `true` | Exibe o QR Code (`infNFeSupl/qrCode`) ao lado dos dados adicionais, quando a nota o possuir |
 | `PreferirEmitenteNomeFantasia` | `true` | Mostra o nome fantasia do emitente no lugar da razão social |
 | `ExibirPisConfins` | `true` | Exibe os valores de PIS e COFINS |

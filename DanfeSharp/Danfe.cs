@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using DanfeSharp.Blocos;
+using DanfeSharp.Graphics;
 using DanfeSharp.Modelo;
 
 namespace DanfeSharp
@@ -22,6 +23,9 @@ namespace DanfeSharp
         public Danfe(DanfeViewModel viewModel)
         {
             ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+
+            if (ViewModel.UsarFonteArial)
+                DefinirFontes(FamiliaFonte.ArialRegular(), FamiliaFonte.ArialNegrito(), FamiliaFonte.ArialItalico());
 
             _Blocos = new List<BlocoBase>();
             EstiloPadrao = CriarEstilo();

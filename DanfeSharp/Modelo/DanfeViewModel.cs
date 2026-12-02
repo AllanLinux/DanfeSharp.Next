@@ -235,6 +235,12 @@ namespace DanfeSharp.Modelo
         public bool? ExibirLeiauteReformaTributaria { get; set; } = null;
 
         /// <summary>
+        /// Usa a fonte Arial, sem serifa, como nos modelos de referência da NT 2026.010. Padrão: false, Times New Roman,
+        /// conforme o item 7.7 do Manual do DANFE (Times New Roman ou Courier New).
+        /// </summary>
+        public bool UsarFonteArial { get; set; } = false;
+
+        /// <summary>
         /// <para>Texto do QR Code da NF-e (NT 2026.010 item 4.5)</para>
         /// <para>Tag qrCode - ZX02</para>
         /// </summary>

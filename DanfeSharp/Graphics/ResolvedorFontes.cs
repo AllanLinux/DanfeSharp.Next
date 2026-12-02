@@ -18,6 +18,9 @@ namespace DanfeSharp.Graphics
         internal const String FaceRegular = "DanfeSharp#Regular";
         internal const String FaceNegrito = "DanfeSharp#Negrito";
         internal const String FaceItalico = "DanfeSharp#Italico";
+        internal const String FaceArialRegular = "DanfeSharp#ArialRegular";
+        internal const String FaceArialNegrito = "DanfeSharp#ArialNegrito";
+        internal const String FaceArialItalico = "DanfeSharp#ArialItalico";
 
         private static readonly object _Lock = new object();
         private static readonly Dictionary<String, byte[]> _Faces = new Dictionary<String, byte[]>();
@@ -39,6 +42,41 @@ namespace DanfeSharp.Graphics
             new[] { "/usr/share/fonts/liberation-serif/LiberationSerif-Regular.ttf", "/usr/share/fonts/liberation-serif/LiberationSerif-Bold.ttf", "/usr/share/fonts/liberation-serif/LiberationSerif-Italic.ttf" },
             new[] { "/usr/share/fonts/liberation/LiberationSerif-Regular.ttf", "/usr/share/fonts/liberation/LiberationSerif-Bold.ttf", "/usr/share/fonts/liberation/LiberationSerif-Italic.ttf" },
         };
+
+        // Arial (opção de fonte sem serifa do DANFE) ou a Liberation Sans, de mesmas métricas. Sem nenhuma, usa a Times New Roman.
+        private static readonly String[][] _CandidatosArial =
+        {
+            new[] { @"%WINDIR%\Fonts\arial.ttf", @"%WINDIR%\Fonts\arialbd.ttf", @"%WINDIR%\Fonts\ariali.ttf" },
+            new[] { "/System/Library/Fonts/Supplemental/Arial.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf", "/System/Library/Fonts/Supplemental/Arial Italic.ttf" },
+            new[] { "/Library/Fonts/Arial.ttf", "/Library/Fonts/Arial Bold.ttf", "/Library/Fonts/Arial Italic.ttf" },
+            new[] { "/usr/share/fonts/truetype/msttcorefonts/Arial.ttf", "/usr/share/fonts/truetype/msttcorefonts/Arial_Bold.ttf", "/usr/share/fonts/truetype/msttcorefonts/Arial_Italic.ttf" },
+            new[] { "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf", "/usr/share/fonts/truetype/liberation/LiberationSans-Italic.ttf" },
+            new[] { "/usr/share/fonts/liberation-sans/LiberationSans-Regular.ttf", "/usr/share/fonts/liberation-sans/LiberationSans-Bold.ttf", "/usr/share/fonts/liberation-sans/LiberationSans-Italic.ttf" },
+            new[] { "/usr/share/fonts/liberation/LiberationSans-Regular.ttf", "/usr/share/fonts/liberation/LiberationSans-Bold.ttf", "/usr/share/fonts/liberation/LiberationSans-Italic.ttf" },
+        };
+
+        private static void CarregarFacesArial()
+        {
+            if (_Faces.ContainsKey(FaceArialRegular)) return;
+
+            foreach (var candidato in _CandidatosArial)
+            {
+                var arquivos = Array.ConvertAll(candidato, Environment.ExpandEnvironmentVariables);
+
+                if (Array.TrueForAll(arquivos, File.Exists))
+                {
+                    _Faces[FaceArialRegular] = File.ReadAllBytes(arquivos[0]);
+                    _Faces[FaceArialNegrito] = File.ReadAllBytes(arquivos[1]);
+                    _Faces[FaceArialItalico] = File.ReadAllBytes(arquivos[2]);
+                    return;
+                }
+            }
+
+            CarregarFacesPadrao();
+            _Faces[FaceArialRegular] = _Faces[FaceRegular];
+            _Faces[FaceArialNegrito] = _Faces[FaceNegrito];
+            _Faces[FaceArialItalico] = _Faces[FaceItalico];
+        }
 
         /// <summary>
         /// Registra os arquivos de fonte a serem usados no lugar da Times New Roman.
@@ -74,7 +112,7 @@ namespace DanfeSharp.Graphics
 
         private static void CarregarFacesPadrao()
         {
-            if (_Faces.Count > 0) return;
+            if (_Faces.ContainsKey(FaceRegular)) return;
 
             foreach (var candidato in _Candidatos)
             {
@@ -95,6 +133,8 @@ namespace DanfeSharp.Graphics
         {
             lock (_Lock)
             {
+                if (face == FaceArialRegular || face == FaceArialNegrito || face == FaceArialItalico) CarregarFacesArial();
+
                 CarregarFacesPadrao();
                 return _Faces.TryGetValue(face, out byte[] dados) ? dados : null;
             }
@@ -105,6 +145,13 @@ namespace DanfeSharp.Graphics
         {
             public FontResolverInfo ResolveTypeface(string familyName, bool bold, bool italic)
             {
+                if (String.Equals(familyName, FamiliaFonte.NomeArial, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (bold) return new FontResolverInfo(FaceArialNegrito);
+                    if (italic) return new FontResolverInfo(FaceArialItalico);
+                    return new FontResolverInfo(FaceArialRegular);
+                }
+
                 if (!String.Equals(familyName, FamiliaFonte.NomeTimesNewRoman, StringComparison.OrdinalIgnoreCase)) return null;
 
                 if (bold) return new FontResolverInfo(FaceNegrito);
