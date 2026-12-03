@@ -1,0 +1,80 @@
+﻿using System.Drawing;
+using PdfSharp.Drawing;
+using DanfeSharp.Next.Modelo;
+
+namespace DanfeSharp.Next.Blocos
+{
+    internal class BlocoIdentificacaoEmitente : BlocoBase
+    {
+        public const float LarguraCampoChaveNFe = 93F;
+        public const float AlturaLinha1 = 30;
+
+        NumeroNfSerie2 ifdNfe;
+        IdentificacaoEmitente idEmitente;
+
+        public BlocoIdentificacaoEmitente(DanfeViewModel viewModel, Estilo estilo) : base(viewModel, estilo)
+        {
+
+            var textoConsulta = new TextoSimples(Estilo, Strings.TextoConsulta)
+            {
+                Height = 8,
+                AlinhamentoHorizontal = AlinhamentoHorizontal.Centro,
+                AlinhamentoVertical = AlinhamentoVertical.Centro,
+                TamanhoFonte = 9
+            };
+
+            var campoChaveAcesso = new Campo("Chave de Acesso", Formatador.FormatarChaveAcesso(ViewModel.ChaveAcesso), estilo, AlinhamentoHorizontal.Centro) { Height = Constantes.CampoAltura };
+            var codigoBarras = new Barcode128C(viewModel.ChaveAcesso, Estilo) { Height = AlturaLinha1 - textoConsulta.Height - campoChaveAcesso.Height };
+
+            var coluna3 = new VerticalStack();
+            coluna3.Add(codigoBarras, campoChaveAcesso, textoConsulta);
+
+            ifdNfe = new NumeroNfSerie2(estilo, ViewModel);
+            idEmitente = new IdentificacaoEmitente(Estilo, ViewModel);
+
+            FlexibleLine fl = new FlexibleLine() { Height = coluna3.Height }
+            .ComElemento(idEmitente)
+            .ComElemento(ifdNfe)
+            .ComElemento(coluna3)
+            .ComLarguras(0, 15, 46.5F);
+
+            MainVerticalStack.Add(fl);
+
+            // Rótulos dos modelos de referência da NT 2026.010 no leiaute da Reforma Tributária.
+            bool rtc = ViewModel.UsarLeiauteReformaTributaria;
+
+            AdicionarLinhaCampos()
+                .ComCampo("Natureza da operação", ViewModel.NaturezaOperacao)
+                .ComCampo(rtc ? "Protocolo de autorização de uso" : "Protocolo de autorização", ViewModel.ProtocoloAutorizacao, AlinhamentoHorizontal.Centro)
+                .ComLarguras(0, 46.5F);
+
+            AdicionarLinhaCampos()
+                .ComCampo("Inscrição Estadual", ViewModel.Emitente.Ie, AlinhamentoHorizontal.Centro)
+                .ComCampo(rtc ? "Inscrição Estadual do Substituto Tributário" : "Inscrição Estadual do Subst. Tributário", ViewModel.Emitente.IeSt, AlinhamentoHorizontal.Centro)
+                .ComCampo(rtc ? "CNPJ / CPF" : "Cnpj", Formatador.FormatarCpfCnpj(ViewModel.Emitente.CnpjCpf), AlinhamentoHorizontal.Centro)
+                .ComLargurasIguais();
+
+            if (ViewModel.UsarLeiauteReformaTributaria)
+            {
+                // NT 2026.010 item 4.2: CRT e área reservada ao Tipo de Regime de Apuração do IBS e da CBS,
+                // que fica em branco enquanto não houver tag publicada.
+                AdicionarLinhaCampos()
+                    .ComCampo("Código do Regime Tributário", ViewModel.Emitente.CrtDescricao, AlinhamentoHorizontal.Centro)
+                    .ComCampo("Tipo de Regime de Apuração do IBS e da CBS", null, AlinhamentoHorizontal.Centro)
+                    .ComLarguras(50F, 0);
+            }
+
+        }
+
+        public XImage Logo
+        {
+            get => idEmitente.Logo;
+            set => idEmitente.Logo = value;
+        }
+
+        public override PosicaoBloco Posicao => PosicaoBloco.Topo;
+        public override bool VisivelSomentePrimeiraPagina => false;
+
+        public RectangleF RetanguloNumeroFolhas => ifdNfe.RetanguloNumeroFolhas;
+    }
+}
