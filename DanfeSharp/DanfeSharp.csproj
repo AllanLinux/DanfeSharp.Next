@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks>net452;net8.0</TargetFrameworks>
+    <TargetFrameworks>net452;net462;net8.0</TargetFrameworks>
     <LangVersion>latest</LangVersion>
     <RootNamespace>DanfeSharp</RootNamespace>
     <AssemblyName>DanfeSharp</AssemblyName>
@@ -43,8 +43,9 @@
     <Reference Include="System.Drawing" />
   </ItemGroup>
 
-  <!-- .NET 8+: PDFsharp 6, multiplataforma. -->
-  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+  <!-- .NET Framework 4.6.2+ e .NET 8+: PDFsharp 6, multiplataforma. Aplicações que já usam o PDFsharp 6 no
+       .NET Framework (4.6.2 a 4.8.1) recebem este alvo e não entram em conflito com o PDFsharp 1.50 do net452. -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net462' Or '$(TargetFramework)' == 'net8.0'">
     <PackageReference Include="PDFsharp" Version="6.2.4" />
     <!-- O PDFsharp 6 depende da 8.0.1, afetada pelos CVE-2026-70162 e CVE-2026-84008; a 8.0.2 tem a correção. -->
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="8.0.2" />
