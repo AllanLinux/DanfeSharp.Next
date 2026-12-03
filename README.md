@@ -14,11 +14,11 @@ distribuído como o pacote `DanfeSharp.Next`. Os PDFs são escritos com a biblio
 
 | Documento | Classe | Observações |
 |---|---|---|
-| DANFE da NF-e (modelo 55) | `DanfeSharp.Danfe` | Retrato e paisagem. Leiaute da Reforma Tributária (NT 2026.010) em todas as notas, com QR Code quando informado; o leiaute anterior fica disponível por opção |
-| DANFE NFC-e (modelo 65) | `DanfeSharp.NFCe.Danfce` | Bobina de 80 mm ou 58 mm, com QR Code. Aceita NFC-e em contingência offline, ainda sem protocolo |
-| Eventos da NF-e e da NFC-e | `DanfeSharp.Eventos.DocumentoEvento` | Carta de correção (CC-e), cancelamento, cancelamento por substituição e demais eventos |
-| DACTE do CT-e 4.00 (modelo 57) | `DanfeSharp.CTe.Dacte` | Com QR Code, IBS e CBS quando informados e documentos originários em várias folhas |
-| DANFSe da NFS-e Nacional | `DanfeSharp.NFSe.Danfse` | Leiaute v2.0 do Sistema Nacional NFS-e, com QR Code e os quadros de ISSQN, tributos federais e IBS/CBS |
+| DANFE da NF-e (modelo 55) | `DanfeSharp.Next.Danfe` | Retrato e paisagem. Leiaute da Reforma Tributária (NT 2026.010) em todas as notas, com QR Code quando informado; o leiaute anterior fica disponível por opção |
+| DANFE NFC-e (modelo 65) | `DanfeSharp.Next.NFCe.Danfce` | Bobina de 80 mm ou 58 mm, com QR Code. Aceita NFC-e em contingência offline, ainda sem protocolo |
+| Eventos da NF-e e da NFC-e | `DanfeSharp.Next.Eventos.DocumentoEvento` | Carta de correção (CC-e), cancelamento, cancelamento por substituição e demais eventos |
+| DACTE do CT-e 4.00 (modelo 57) | `DanfeSharp.Next.CTe.Dacte` | Com QR Code, IBS e CBS quando informados e documentos originários em várias folhas |
+| DANFSe da NFS-e Nacional | `DanfeSharp.Next.NFSe.Danfse` | Leiaute v2.0 do Sistema Nacional NFS-e, com QR Code e os quadros de ISSQN, tributos federais e IBS/CBS |
 
 ## Instalação
 
@@ -36,6 +36,19 @@ Para atualizar um projeto que já usa o pacote, rode o mesmo comando (ele instal
 
 > Atenção: o pacote `DanfeSharp`, sem o `.Next`, é o projeto original de 2017. Ele não tem a Reforma Tributária, a
 > DANFSe nem os demais documentos.
+
+### Migração da versão 3.x para a 4.0
+
+A partir da 4.0, a DLL e os namespaces passaram a se chamar `DanfeSharp.Next`, para não entrar em conflito com o
+DanfeSharp original quando os dois estão no mesmo sistema. Basta trocar os `using`:
+
+| Até a 3.x | A partir da 4.0 |
+|---|---|
+| `using DanfeSharp;` | `using DanfeSharp.Next;` |
+| `using DanfeSharp.Modelo;` | `using DanfeSharp.Next.Modelo;` |
+| `DanfeSharp.dll` | `DanfeSharp.Next.dll` |
+
+O mesmo vale para os demais namespaces (`CTe`, `NFCe`, `NFSe`, `Eventos` etc.). As classes e os métodos não mudaram.
 
 ### Alternativas pelo GitHub
 
@@ -63,10 +76,14 @@ dotnet add package DanfeSharp.Next
 
 | Plataforma | Versão do PDFsharp | Fontes |
 |---|---|---|
-| .NET Framework 4.5.2 ou superior | 1.50 | Times New Roman instalada no Windows |
+| .NET Framework 4.5.2 a 4.6.1 | 1.50 | Times New Roman instalada no Windows |
+| .NET Framework 4.6.2 ou superior | 6.2.4 ou superior (veja abaixo) | Times New Roman instalada no Windows |
 | .NET 8 ou superior (Windows, Linux e macOS) | 6.2.4 ou superior (veja abaixo) | Times New Roman ou Liberation Serif instaladas |
 
-### Versão do PDFsharp no .NET 8+
+No .NET Framework 4.6.2 ou superior, o pacote usa o PDFsharp 6, o mesmo das aplicações que já o referenciam. Assim não
+há conflito entre o PDFsharp 1.50 e o 6 na pasta `bin`, que antes causava `MissingMethodException`.
+
+### Versão do PDFsharp 6
 
 O pacote instala o PDFsharp 6.2.4. A partir da versão 6.5.0, o PDFsharp passou a ser distribuído sob a **AGPL-3.0** e
 a verificar a licença ao gerar o PDF.
@@ -94,14 +111,14 @@ sem você perceber:
 <PackageReference Include="PDFsharp" Version="[6.2.4]" />
 ```
 
-O .NET Framework usa o PDFsharp 1.50 (MIT) e não é afetado.
+O .NET Framework 4.5.2 a 4.6.1 usa o PDFsharp 1.50 (MIT) e não é afetado.
 
 No Linux, instale a Liberation Serif, que tem as mesmas métricas da Times New Roman (pacote `fonts-liberation` no
 Debian/Ubuntu). Também é possível informar os arquivos da fonte antes de gerar o primeiro documento, o que é útil em
 contêineres sem fontes instaladas:
 
 ```csharp
-DanfeSharp.Fontes.Registrar("serif-regular.ttf", "serif-negrito.ttf", "serif-italico.ttf");
+DanfeSharp.Next.Fontes.Registrar("serif-regular.ttf", "serif-negrito.ttf", "serif-italico.ttf");
 ```
 
 A DANFSe segue a NT 008 (item 2.4): Arial negrito nos títulos e rótulos e Microsoft Sans Serif nos conteúdos. Sem a
@@ -127,11 +144,11 @@ de um com o gerador do outro causa o erro de compilação "cannot convert from `
 
 | XML (elemento raiz) | Leitor | Gerador | Namespace |
 |---|---|---|---|
-| NF-e autorizada (`nfeProc`, modelo 55) | `DanfeViewModelCreator` | `Danfe` | `DanfeSharp.Modelo` e `DanfeSharp` |
-| NFC-e (`nfeProc` ou `NFe`, modelo 65) | `DanfceViewModelCreator` | `Danfce` | `DanfeSharp.NFCe` |
-| Evento processado (`procEventoNFe`) | `EventoViewModelCreator` | `DocumentoEvento` | `DanfeSharp.Eventos` |
-| CT-e autorizado (`cteProc`) | `DacteViewModelCreator` | `Dacte` | `DanfeSharp.CTe` |
-| NFS-e Nacional (`NFSe`) | `DanfseViewModelCreator` | `Danfse` | `DanfeSharp.NFSe` |
+| NF-e autorizada (`nfeProc`, modelo 55) | `DanfeViewModelCreator` | `Danfe` | `DanfeSharp.Next.Modelo` e `DanfeSharp.Next` |
+| NFC-e (`nfeProc` ou `NFe`, modelo 65) | `DanfceViewModelCreator` | `Danfce` | `DanfeSharp.Next.NFCe` |
+| Evento processado (`procEventoNFe`) | `EventoViewModelCreator` | `DocumentoEvento` | `DanfeSharp.Next.Eventos` |
+| CT-e autorizado (`cteProc`) | `DacteViewModelCreator` | `Dacte` | `DanfeSharp.Next.CTe` |
+| NFS-e Nacional (`NFSe`) | `DanfseViewModelCreator` | `Danfse` | `DanfeSharp.Next.NFSe` |
 
 ### Identificar o tipo de XML automaticamente
 
@@ -139,11 +156,11 @@ Quando o sistema recebe XMLs de vários tipos, o namespace e o elemento raiz ind
 
 ```csharp
 using System.Xml;
-using DanfeSharp;
-using DanfeSharp.CTe;
-using DanfeSharp.Modelo;
-using DanfeSharp.NFCe;
-using DanfeSharp.NFSe;
+using DanfeSharp.Next;
+using DanfeSharp.Next.CTe;
+using DanfeSharp.Next.Modelo;
+using DanfeSharp.Next.NFCe;
+using DanfeSharp.Next.NFSe;
 
 static void GerarPdf(string xmlPath, string pdfPath)
 {
@@ -180,8 +197,8 @@ Para eventos (`procEventoNFe`), use o `EventoViewModelCreator`, que pode receber
 ### DANFE da NF-e
 
 ```csharp
-using DanfeSharp;
-using DanfeSharp.Modelo;
+using DanfeSharp.Next;
+using DanfeSharp.Next.Modelo;
 
 var modelo = DanfeViewModelCreator.CriarDeArquivoXml("nfe.xml");
 
@@ -211,12 +228,12 @@ ser trocada em `modelo.Orientacao`.
 | `ExibirBlocoLocalRetirada` | `true` | Exibe o quadro do local de retirada, quando houver |
 
 O modelo também pode ser montado sem XML, preenchendo `DanfeViewModel`, `EmpresaViewModel`, `ProdutoViewModel` e as
-demais classes do namespace `DanfeSharp.Modelo`.
+demais classes do namespace `DanfeSharp.Next.Modelo`.
 
 ### DANFE NFC-e
 
 ```csharp
-using DanfeSharp.NFCe;
+using DanfeSharp.Next.NFCe;
 
 var modelo = DanfceViewModelCreator.CriarDeArquivoXml("nfce.xml");
 modelo.LarguraBobina = LarguraBobina.Mm58; // padrão: Mm80
@@ -235,7 +252,7 @@ NFC-e autorizada (`nfeProc`) ou a NFC-e emitida em contingência offline (`NFe`,
 ### Carta de correção, cancelamento e outros eventos
 
 ```csharp
-using DanfeSharp.Eventos;
+using DanfeSharp.Next.Eventos;
 
 // O XML da NF-e é opcional e serve para exibir emitente, destinatário e data de emissão.
 var modelo = EventoViewModelCreator.CriarDeArquivoXml("procEventoNFe.xml", "nfe.xml");
@@ -253,7 +270,7 @@ O XML deve ser o evento processado (`procEventoNFe`). Eventos sem leiaute própr
 ### DACTE
 
 ```csharp
-using DanfeSharp.CTe;
+using DanfeSharp.Next.CTe;
 
 var modelo = DacteViewModelCreator.CriarDeArquivoXml("cte.xml");
 
@@ -271,7 +288,7 @@ continuam nas folhas seguintes.
 ### DANFSe (NFS-e Nacional)
 
 ```csharp
-using DanfeSharp.NFSe;
+using DanfeSharp.Next.NFSe;
 
 var modelo = DanfseViewModelCreator.CriarDeArquivoXml("nfse.xml");
 
@@ -355,19 +372,19 @@ app.MapPost("/danfe", (HttpRequest request) =>
 ## Compilar a partir do código
 
 ```
-dotnet build DanfeSharp.sln
-dotnet test DanfeSharp.Test/DanfeSharp.Test.csproj
-dotnet pack DanfeSharp/DanfeSharp.csproj -c Release -o nupkgs
+dotnet build DanfeSharp.Next.sln
+dotnet test DanfeSharp.Next.Test/DanfeSharp.Next.Test.csproj
+dotnet pack DanfeSharp.Next/DanfeSharp.Next.csproj -c Release -o nupkgs
 ```
 
-Os testes geram os PDFs de exemplo na pasta `Output` dentro de `DanfeSharp.Test/bin`, a partir dos XMLs fictícios em
-`DanfeSharp.Test/Xml`.
+Os testes geram os PDFs de exemplo na pasta `Output` dentro de `DanfeSharp.Next.Test/bin`, a partir dos XMLs fictícios em
+`DanfeSharp.Next.Test/Xml`.
 
 ### Publicar uma nova versão
 
 A publicação é feita pelo workflow `.github/workflows/publicar.yml` a cada tag `v*`:
 
-1. aumente a `<Version>` em `DanfeSharp/DanfeSharp.csproj` e faça o merge na `dev`;
+1. aumente a `<Version>` em `DanfeSharp.Next/DanfeSharp.Next.csproj` e faça o merge na `dev`;
 2. crie e envie a tag com o mesmo número, por exemplo `git tag -a v3.2.4 -m "DanfeSharp.Next 3.2.4"` e
    `git push origin v3.2.4`.
 
