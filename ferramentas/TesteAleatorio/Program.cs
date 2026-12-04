@@ -13,6 +13,7 @@ using DanfeSharp.Next.NFSe;
 // Uso: Massivo <pasta-amostras> <pasta-saida> <pdftotext.exe>
 //      Massivo analisar <pasta-pdfs> <pasta-bin-poppler>
 if (args[0] == "um") { Um.Executar(args[1]); return; }
+if (args[0] == "autoteste") { Aleatorio.AutoTeste(); return; }
 if (args[0] == "aleatorio") { Aleatorio.Executar(args[1], args[2], args[3], args[4], int.Parse(args[5]), int.Parse(args[6])); return; }
 if (args[0] == "analisar") { Analise.Executar(args[1], args[2]); return; }
 var raiz = args[0];

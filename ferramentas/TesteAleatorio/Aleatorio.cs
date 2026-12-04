@@ -176,9 +176,12 @@ static class Aleatorio
         ["NFE"] = new[] { "emit/xNome", "emit/xFant", "dest/xNome", "prod/xProd", "prod/cProd", "infAdic/infCpl", "infAdic/infAdFisco", "det/infAdProd", "transporta/xNome", "enderEmit/xLgr", "enderDest/xLgr", "enderDest/xBairro", "dup/nDup", "vol/esp", "vol/marca", "ide/natOp" },
         ["NFCE"] = new[] { "emit/xNome", "prod/xProd", "infAdic/infCpl" },
         ["CTE"] = new[] { "emit/xNome", "rem/xNome", "dest/xNome", "exped/xNome", "receb/xNome", "compl/xObs", "infCarga/proPred" },
-        ["NFSE"] = new[] { "emit/xNome", "toma/xNome", "cServ/xDescServ", "infCompl/xInfComp" },
+        ["NFSE"] = new[] { "emit/xNome", "prest/xNome", "toma/xNome", "cServ/xDescServ", "infCompl/xInfComp" },
         ["EVENTO"] = new[] { "detEvento/xCorrecao", "detEvento/xJust" },
     };
+
+    // Rótulos que o DANFE acrescenta a uma linha de endereço; não vêm de campo do XML.
+    static readonly HashSet<string> Rotulos = new() { "CEP", "FONE", "FAX", "TEL", "CNPJ", "CPF", "IE", "UF" };
 
     static readonly (string, int)[] MinimosNfe =
     {
@@ -190,6 +193,70 @@ static class Aleatorio
         ("ide/natOp", 10), ("transporta/xNome", 10), ("transporta/xEnder", 10), ("vol/esp", 10), ("vol/marca", 10),
         ("dup/nDup", 10),
     };
+
+    /// <summary>
+    /// Texto longo que o PDF interrompe: palavra quebrada entre linhas, continuação na folha seguinte (com rodapé e
+    /// cabeçalho no meio) ou outro quadro intercalado na extração ("RESERVADO AO FISCO"). O token está presente quando
+    /// pode ser dividido, em ordem, em trechos que aparecem no texto, todos com 8 ou mais caracteres (um trecho
+    /// aleatório desse tamanho não aparece por acaso). Só o primeiro e o último podem ser curtos: são as pontas que
+    /// sobram numa troca de linha ou de folha. Um pedaço que falta no meio gera trechos curtos no meio e reprova.
+    /// </summary>
+    static bool EmTrechos(string token, string tudo)
+    {
+        var trechos = new List<int>();
+        int i = 0;
+        while (i < token.Length)
+        {
+            int lo = 0, hi = token.Length - i;
+            while (lo < hi)
+            {
+                int m = (lo + hi + 1) / 2;
+                if (tudo.Contains(token.Substring(i, m))) lo = m; else hi = m - 1;
+            }
+            if (lo == 0) return false;
+            trechos.Add(lo);
+            i += lo;
+        }
+        for (int k = 1; k < trechos.Count - 1; k++)
+            if (trechos[k] < 8) return false;
+        return trechos.Count == 1 || (trechos[0] >= 8 || trechos[^1] >= 8);
+    }
+
+    /// <summary>
+    /// Mínimo do campo para este elemento. Os grupos vol depois do 5º vão para as informações complementares
+    /// (TransportadoraViewModel.LinhasVolumesNoQuadro), onde o mínimo é 6 pt (MOC 3.7.8).
+    /// </summary>
+    static int MinimoDoElemento(string campo, int minimo, XElement e)
+    {
+        if (campo.StartsWith("vol/"))
+        {
+            var vol = e.Parent;
+            int indice = vol.ElementsBeforeSelf().Count(x => x.Name.LocalName == "vol");
+            if (indice >= DanfeSharp.Next.Modelo.TransportadoraViewModel.LinhasVolumesNoQuadro) return 6;
+        }
+        return minimo;
+    }
+
+    /// <summary>
+    /// Controle negativo das tolerâncias do verificador: o que está partido passa, o que falta continua falhando.
+    /// </summary>
+    public static void AutoTeste()
+    {
+        var r = new Random(1);
+        string Aleat(int n) => new string(Enumerable.Range(0, n).Select(_ => "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"[r.Next(36)]).ToArray());
+        int falhas = 0;
+        void Conferir(string nome, bool esperado, bool obtido) { if (esperado != obtido) falhas++; Console.WriteLine($"{(esperado == obtido ? "ok   " : "FALHA")} {nome}: esperado {esperado}, obtido {obtido}"); }
+
+        var token = Aleat(400);
+        var ruido = Aleat(3000);
+        Conferir("inteiro", true, EmTrechos(token, ruido + token + ruido));
+        Conferir("partido entre folhas", true, EmTrechos(token, ruido + token[..250] + "RESERVADOAOFISCOFOLHA23" + ruido + token[250..]));
+        Conferir("partido em linhas com quadro intercalado", true, EmTrechos(token, string.Concat(Enumerable.Range(0, 8).Select(i => token.Substring(i * 50, 50) + "RESERVADOAOFISCO"))));
+        Conferir("faltando 20 caracteres no meio", false, EmTrechos(token, ruido + token[..190] + token[210..] + ruido));
+        Conferir("faltando o fim", false, EmTrechos(token, ruido + token[..360]));
+        Conferir("ausente", false, EmTrechos(token, ruido + Aleat(3000)));
+        Console.WriteLine(falhas == 0 ? "autoteste ok" : $"autoteste com {falhas} falha(s)");
+    }
 
     static List<string> ConferirTexto(string tipo, XElement doc, string pdfTexto)
     {
@@ -204,8 +271,11 @@ static class Aleatorio
                 // MOC 3.7.6: "razão social e/ou nome fantasia" — o DANFE pode mostrar só o nome fantasia.
                 var fant = e.Parent.Elements().FirstOrDefault(x => x.Name.LocalName == "xFant")?.Value;
                 if (c == "emit/xNome" && !string.IsNullOrWhiteSpace(fant)) continue;
-                var tokens = e.Value.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Select(Norm).Where(t => t.Length >= 4).Distinct().ToList();
-                var ausentes = tokens.Where(t => !palavras.Contains(t) && !tudo.Contains(t)).ToList();
+                // NT 008 da DANFSe: o quadro "Emitente da NFS-e" vem de /infDPS/prest; o emit só quando a DPS não traz o nome.
+                if (tipo == "NFSE" && c == "emit/xNome" && doc.Descendants().Any(x => x.Name.LocalName == "xNome" && x.Parent?.Name.LocalName == "prest")) continue;
+                // ";" vira quebra de linha nas informações complementares (MOC 3.1.8): também separa palavras.
+                var tokens = e.Value.Split(new[] { ' ', '\t', '\r', '\n', ';' }, StringSplitOptions.RemoveEmptyEntries).Select(Norm).Where(t => t.Length >= 4).Distinct().ToList();
+                var ausentes = tokens.Where(t => !palavras.Contains(t) && !tudo.Contains(t) && !EmTrechos(t, tudo)).ToList();
                 if (ausentes.Count > 0) faltas.Add($"{c}: {ausentes.Count}/{tokens.Count} ({string.Join(" ", ausentes.Take(3))})");
             }
         }
@@ -272,6 +342,24 @@ static class Aleatorio
         if (tipo == "NFE")
         {
             // MOC 3.7.6 a 3.7.9: tamanho mínimo do conteúdo, campo a campo (pdftohtml arredonda para inteiro).
+            // O mesmo texto pode estar em mais de um campo (transporte próprio: o emitente também é o transportador;
+            // emitente e destinatário iguais); o trecho impresso vale pelo menor mínimo entre os campos que o contêm.
+            var valores = new List<(string valor, int minimo)>();
+            // Só campos de dados (8 pt ou mais): textos livres de 6 pt (infCpl, xProd...) podem repetir qualquer coisa e
+            // mascarariam um nome impresso pequeno.
+            foreach (var (campo, minimo) in MinimosNfe.Where(m => m.Item2 >= 8))
+            {
+                var p = campo.Split('/');
+                foreach (var e in doc.Descendants().Where(e => e.Name.LocalName == p[1] && e.Parent?.Name.LocalName == p[0]))
+                    if (MinimoDoElemento(campo, minimo, e) >= 8) valores.Add((Norm(e.Value), minimo));
+            }
+            // Endereço do emitente impresso numa linha só (logradouro, número, complemento, bairro...): 8 pt (3.7.6).
+            foreach (var end in doc.Descendants().Where(e => e.Name.LocalName == "enderEmit"))
+                valores.Add((Norm(string.Concat(end.Elements().Select(x => x.Value))), 8));
+            // Locais de retirada e de entrega: quadros próprios, demais campos (3.7.9).
+            foreach (var e in doc.Descendants().Where(e => e.Name.LocalName == "xNome" && (e.Parent?.Name.LocalName == "retirada" || e.Parent?.Name.LocalName == "entrega")))
+                valores.Add((Norm(e.Value), 10));
+
             foreach (var (campo, minimo) in MinimosNfe)
             {
                 var p = campo.Split('/');
@@ -279,10 +367,28 @@ static class Aleatorio
                 {
                     var valor = Norm(e.Value);
                     if (valor.Contains("HOMOLOGACAO")) continue;
+                    int minimoCampo = MinimoDoElemento(campo, minimo, e);
                     var trechos = textos.Where(t => { var n = Norm(t.s); return int.Parse(t.pos.Split(',')[1]) >= 75 && n.Length >= System.Math.Min(10, valor.Length) && n.Length >= 6 && !t.s.StartsWith("RECEBEMOS", StringComparison.OrdinalIgnoreCase) && !t.s.StartsWith("Recebemos") && n.Any(char.IsLetter) && n.Distinct().Count() >= 4 && valor.Contains(n); }).ToList();
-                    if (trechos.Count > 0 && trechos.Min(t => t.t) < minimo)
+                    // Por palavra: uma linha impressa pode juntar partes de campos diferentes (bairro e CEP do emitente);
+                    // cada palavra vale pelo menor mínimo entre os campos que a contêm, e a linha pela palavra mais exigente.
+                    int Efetivo((int t, string s, string pos) tr)
                     {
-                        var menor = trechos.OrderBy(t => t.t).First(); r.Add($"FONTE {campo} {menor.t}pt (mín. {minimo}) em ({menor.pos}) '{menor.s}'");
+                        var n = Norm(tr.s);
+                        var inteiro = valores.Where(v => v.valor.Contains(n)).Select(v => v.minimo).ToList();
+                        var porPalavra = tr.s.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Select(Norm)
+                            .Where(w => w.Length >= 3 && !Rotulos.Contains(w))
+                            .Select(w => valores.Where(v => v.valor.Contains(w)).Select(v => v.minimo).DefaultIfEmpty(-1).Min())
+                            .Where(m => m >= 0).ToList();
+                        // A linha pode vir inteira de um campo ou montada de vários: vale a leitura de menor mínimo.
+                        var candidatos = new List<int>();
+                        if (inteiro.Count > 0) candidatos.Add(inteiro.Min());
+                        if (porPalavra.Count > 0) candidatos.Add(porPalavra.Max());
+                        return candidatos.Count > 0 ? candidatos.Min() : minimoCampo;
+                    }
+                    var abaixo = trechos.Where(tr => tr.t < System.Math.Min(minimoCampo, Efetivo(tr))).ToList();
+                    if (abaixo.Count > 0)
+                    {
+                        var menor = abaixo.OrderBy(t => t.t).First(); r.Add($"FONTE {campo} {menor.t}pt (mín. {System.Math.Min(minimoCampo, Efetivo(menor))}) em ({menor.pos}) '{menor.s}'");
                         break;
                     }
                 }

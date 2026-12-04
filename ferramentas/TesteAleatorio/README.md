@@ -41,6 +41,24 @@ dotnet run -c Release -- um <arquivo-cte.xml>
 
 Um: gera o DACTE de um XML e mostra a exceção completa, para depuração.
 
+```powershell
+dotnet run -c Release -- autoteste
+```
+
+Autoteste: confere o próprio verificador de texto em casos conhecidos (campo inteiro, partido entre folhas ou entre
+linhas, e faltando trechos), para que um ajuste para tirar falso positivo não passe a esconder texto que falta.
+
+## Como a conferência decide
+
+- Texto presente: cada palavra de 4 letras ou mais do campo precisa estar no PDF, inteira ou quebrada em pedaços
+  consecutivos (quebra de linha ou de folha). Só o primeiro ou o último pedaço pode ser curto; os do meio têm pelo
+  menos 8 caracteres. Nas informações complementares, `;` também separa palavras, porque vira quebra de linha.
+- Fonte mínima: um trecho vale pelo menor mínimo entre os campos que o contêm (o mesmo texto pode estar no emitente,
+  de 8 pt, e no transportador, de 10 pt). Quando a linha junta partes de campos diferentes (bairro e CEP do
+  emitente), cada palavra vale pelo seu campo e a linha pela palavra mais exigente; rótulos como CEP e FONE não contam.
+- Volumes além das 5 linhas do quadro do transportador vão para as informações complementares (6 pt).
+- No DANFSe, o emitente do quadro é o prestador (`prest/xNome`, NT 008).
+
 ## Scripts de coleta (`scripts/`)
 
 - `busca.sh <pasta>`: procura XMLs públicos no GitHub com `gh search code` e grava `lista_u.txt`.
@@ -51,4 +69,5 @@ Precisam do `gh` autenticado e respeitam o limite de buscas da API.
 ## Falsos positivos conhecidos
 
 - Emitente pelo nome fantasia (permitido pelo MOC 3.7.6) aparece como texto ausente da razão social.
-- No DANFSe, o fuzz pode deixar `emit` diferente de `prest`, o que não acontece numa nota real.
+- Amostras sintéticas de CT-e fora do schema (vários `xObs`, ou sem `infCTeNorm`) geram faltas que não são da
+  biblioteca.
