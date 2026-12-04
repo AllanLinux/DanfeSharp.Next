@@ -109,7 +109,7 @@ namespace DanfeSharp.Next
         /// Alarga as colunas alinhadas à direita (valores) cujo conteúdo não cabe em uma linha, tirando o espaço
         /// das colunas flexíveis. Assim um valor como 1.920.405,15 não é quebrado no meio.
         /// </summary>
-        private void AjustarLargurasAoConteudo()
+        internal void AjustarLargurasAoConteudo()
         {
             if (_LargurasAjustadasAoConteudo || Width <= 0) return;
             _LargurasAjustadasAoConteudo = true;
@@ -149,9 +149,7 @@ namespace DanfeSharp.Next
             float fatorMinimo = TamanhoMinimoFonteCabecalho / FonteCabecalho.Tamanho;
             foreach (var c in Colunas.Where(c => !c.Flexivel))
             {
-                var partes = c.Cabecalho.Length == 1 ? c.Cabecalho[0].Split(' ') : c.Cabecalho;
-                float maior = partes.Select(p => FonteCabecalho.MedirLarguraTexto(p)).DefaultIfEmpty(0).Max() * fatorMinimo;
-                float necessaria = (maior + 2F + 0.3F) * 100F / Width;
+                float necessaria = PisoCabecalho(c, fatorMinimo);
                 if (necessaria > c.PorcentagemLargura)
                 {
                     faltando += necessaria - c.PorcentagemLargura;
@@ -161,12 +159,14 @@ namespace DanfeSharp.Next
 
             if (faltando <= 0) return;
 
-            float disponivel = flexiveis.Sum(c => Math.Max(0, c.PorcentagemLargura - PorcentagemMinimaFlexivel));
+            // As flexíveis cedem até a fatia mínima, sem ficar abaixo da palavra mais larga do cabeçalho em 5 pt.
+            float MinimoFlexivel(TabelaColuna c) => Math.Max(PorcentagemMinimaFlexivel, PisoCabecalho(c, fatorMinimo));
+            float disponivel = flexiveis.Sum(c => Math.Max(0, c.PorcentagemLargura - MinimoFlexivel(c)));
             float retirar = Math.Min(faltando, disponivel);
 
             foreach (var c in flexiveis)
             {
-                float cota = disponivel > 0 ? Math.Max(0, c.PorcentagemLargura - PorcentagemMinimaFlexivel) / disponivel : 0;
+                float cota = disponivel > 0 ? Math.Max(0, c.PorcentagemLargura - MinimoFlexivel(c)) / disponivel : 0;
                 c.PorcentagemLargura -= retirar * cota;
             }
 
@@ -176,12 +176,7 @@ namespace DanfeSharp.Next
             float soma = Colunas.Sum(c => c.PorcentagemLargura);
             if (soma > 100F)
             {
-                var pisos = Colunas.Select(c =>
-                {
-                    var partes = c.Cabecalho.Length == 1 ? c.Cabecalho[0].Split(' ') : c.Cabecalho;
-                    float maior = partes.Select(p => FonteCabecalho.MedirLarguraTexto(p)).DefaultIfEmpty(0).Max() * fatorMinimo;
-                    return Math.Min(c.PorcentagemLargura, (maior + 2F + 0.3F) * 100F / Width);
-                }).ToList();
+                var pisos = Colunas.Select(c => Math.Min(c.PorcentagemLargura, PisoCabecalho(c, fatorMinimo))).ToList();
 
                 float excesso = soma - 100F;
                 float redutivel = Colunas.Select((c, i) => c.PorcentagemLargura - pisos[i]).Sum();
@@ -198,6 +193,16 @@ namespace DanfeSharp.Next
                     foreach (var c in Colunas) c.PorcentagemLargura *= fator;
                 }
             }
+        }
+
+        /// <summary>
+        /// Largura mínima da coluna, em porcentagem: a palavra mais larga do cabeçalho em 5 pt, mais o recuo.
+        /// </summary>
+        private float PisoCabecalho(TabelaColuna c, float fatorMinimo)
+        {
+            var partes = c.Cabecalho.Length == 1 ? c.Cabecalho[0].Split(' ') : c.Cabecalho;
+            float maior = partes.Select(p => FonteCabecalho.MedirLarguraTexto(p)).DefaultIfEmpty(0).Max() * fatorMinimo;
+            return (maior + 2F + 0.3F) * 100F / Width;
         }
 
         private Boolean DesenharLinha(Gfx gfx)
@@ -253,35 +258,72 @@ namespace DanfeSharp.Next
             return true;
         }
 
+
         /// <summary>
-        /// Cabeçalho de uma linha que não cabe na coluna (a descrição, quando os tributos tomam espaço dela) é quebrado
-        /// em duas linhas, se a faixa comporta, em vez de ter a fonte reduzida.
+        /// Linhas e fonte do cabeçalho de cada coluna. O cabeçalho de uma linha que não cabe é quebrado por palavras,
+        /// primeiro no tamanho normal e depois em 5 pt (MOC 7.0 Anexo II, item 3.7.2), dentro das linhas da faixa;
+        /// se nem assim couber, a faixa ganha linhas. A fonte nunca fica abaixo de 5 pt.
         /// </summary>
-        private String[] QuebrarCabecalho(String[] cabecalho, float largura, int linhasDisponiveis)
+        internal List<CabecalhoColuna> MontarCabecalhos(out int linhasFaixa)
         {
-            if (cabecalho.Length != 1 || linhasDisponiveis < 2 || FonteCabecalho.MedirLarguraTexto(cabecalho[0]) <= largura)
-                return cabecalho;
+            int linhasBase = Math.Max(1, Colunas.Max(c => c.Cabecalho.Length));
+            var resultado = new List<CabecalhoColuna>();
 
-            var texto = cabecalho[0];
-            int meio = texto.Length / 2;
-
-            // Preferência pela barra: "DESCRIÇÃO DO PRODUTO /" e "SERVIÇO".
-            int barra = texto.LastIndexOf(" / ", StringComparison.Ordinal);
-            int corte = barra > 0 ? barra + 2 : -1;
-
-            for (int d = 0; d <= meio && corte < 0; d++)
+            foreach (var coluna in Colunas)
             {
-                if (meio + d < texto.Length && texto[meio + d] == ' ') corte = meio + d;
-                else if (meio - d > 0 && texto[meio - d] == ' ') corte = meio - d;
+                float largura = Width * coluna.PorcentagemLargura / 100F - 2F;
+                if (coluna.Cabecalho.Length != 1 || FonteCabecalho.MedirLarguraTexto(coluna.Cabecalho[0]) <= largura)
+                {
+                    resultado.Add(new CabecalhoColuna(coluna.Cabecalho, FonteCabecalho));
+                    continue;
+                }
+
+                CabecalhoColuna escolhido = null;
+                foreach (var tamanho in new[] { FonteCabecalho.Tamanho, Math.Min(FonteCabecalho.Tamanho, TamanhoMinimoFonteCabecalho) }.Distinct())
+                {
+                    var fonte = FonteCabecalho.Clonar();
+                    fonte.Tamanho = tamanho;
+                    escolhido = new CabecalhoColuna(QuebrarPorPalavras(coluna.Cabecalho[0], largura, fonte), fonte);
+                    if (escolhido.Linhas.Length <= linhasBase) break;
+                }
+                resultado.Add(escolhido);
             }
 
-            if (corte < 0) return cabecalho;
-            return new[] { texto.Substring(0, corte).Trim(), texto.Substring(corte).Trim() };
+            linhasFaixa = Math.Max(linhasBase, resultado.Max(r => r.Linhas.Length));
+            return resultado;
+        }
+
+        internal sealed class CabecalhoColuna
+        {
+            public CabecalhoColuna(String[] linhas, Fonte fonte) { Linhas = linhas; Fonte = fonte; }
+            public String[] Linhas { get; }
+            public Fonte Fonte { get; }
+        }
+
+        private static String[] QuebrarPorPalavras(String texto, float largura, Fonte fonte)
+        {
+            var linhas = new List<String>();
+            var atual = "";
+            foreach (var palavra in texto.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var teste = atual.Length == 0 ? palavra : atual + " " + palavra;
+                if (atual.Length > 0 && fonte.MedirLarguraTexto(teste) > largura)
+                {
+                    linhas.Add(atual);
+                    atual = palavra;
+                }
+                else
+                {
+                    atual = teste;
+                }
+            }
+            if (atual.Length > 0) linhas.Add(atual);
+            return linhas.ToArray();
         }
 
         public void DesenharCabecalho(Gfx gfx)
         {
-            var ml = Colunas.Max(c => c.Cabecalho.Length);
+            var cabecalhos = MontarCabecalhos(out int ml);
             float ac = ml * FonteCabecalho.AlturaLinha + 2F;
 
             float x = X;
@@ -296,8 +338,9 @@ namespace DanfeSharp.Next
                 gfx.EndLocalState();
             }
 
-            foreach (var coluna in Colunas)
+            for (int ic = 0; ic < Colunas.Count; ic++)
             {
+                var coluna = Colunas[ic];
                 float w = (Width * coluna.PorcentagemLargura) / 100F;
                 var r = new RectangleF(x, _DY, w, ac);
 
@@ -311,9 +354,9 @@ namespace DanfeSharp.Next
                 tb.AlinhamentoVertical = AlinhamentoVertical.Centro;
                 tb.AlinhamentoHorizontal = AlinhamentoHorizontal.Centro;
 
-                foreach (var item in QuebrarCabecalho(coluna.Cabecalho, rt.Width, ml))
+                foreach (var item in cabecalhos[ic].Linhas)
                 {
-                    tb.AddLine(item, FonteCabecalho);
+                    tb.AddLine(item, cabecalhos[ic].Fonte);
                 }
 
                 tb.Draw(gfx);
