@@ -70,7 +70,66 @@ namespace DanfeSharp.Next.Test
             Assert.AreEqual("001/000001234", m.Documentos[0].SerieNumero);
             StringAssert.StartsWith(m.ProtocoloAutorizacao, "141260000077001");
             StringAssert.Contains(m.QrCode, "chCTe=");
-            StringAssert.Contains(m.Observacoes, "Pedido: PED-2026-0042");
+            // Manual do DACTE, item 3: ObsCont vai para "Uso exclusivo do emissor", não para as observações.
+            Assert.AreEqual("Pedido: PED-2026-0042", m.UsoExclusivoEmissor);
+            StringAssert.DoesNotMatch(m.Observacoes, new System.Text.RegularExpressions.Regex("PED-2026-0042"));
+            StringAssert.Contains(m.Observacoes, "Documento ficticio");
+        }
+
+        [TestMethod]
+        public void Leiaute104_DocumentosNoRemetente()
+        {
+            // No CT-e 1.04 os documentos ficavam em rem (não havia infDoc); antes a tabela saía vazia.
+            var xml = File.ReadAllText(Path.Combine(InputDirectory, "cte_rodoviario.xml"));
+            var infDoc = System.Text.RegularExpressions.Regex.Match(xml, @"<infDoc>(.*?)</infDoc>", System.Text.RegularExpressions.RegexOptions.Singleline);
+            xml = xml.Replace(infDoc.Value, "").Replace("</rem>", infDoc.Groups[1].Value + "</rem>");
+
+            var m = DacteViewModelCreator.CriarDeStringXml(xml);
+
+            Assert.AreEqual(3, m.Documentos.Count);
+            Assert.AreEqual("NF-e", m.Documentos[0].Tipo);
+            Assert.AreEqual("001/000001234", m.Documentos[0].SerieNumero);
+            Assert.IsTrue(Gerar(m, "cte_leiaute104.pdf") >= 1);
+        }
+
+        [TestMethod]
+        public void ReservadoAoFisco_SoObsFisco_SemTextoDaBiblioteca()
+        {
+            // Item 2.8: quadro reservado ao fisco; item 2.2: nada que não conste do XML. Antes ia ali "EMITIDO EM
+            // CONTINGÊNCIA (tpEmis 5)", texto da biblioteca, e o infAdFisco.
+            var xml = File.ReadAllText(Path.Combine(InputDirectory, "cte_rodoviario.xml"))
+                .Replace("<tpEmis>1</tpEmis>", "<tpEmis>5</tpEmis>")
+                .Replace("</ObsCont>", "</ObsCont><ObsFisco xCampo=\"Regime\"><xTexto>ESPECIAL 123</xTexto></ObsFisco>");
+
+            var m = DacteViewModelCreator.CriarDeStringXml(xml);
+            Assert.AreEqual("Regime: ESPECIAL 123", m.InformacoesFisco);
+
+            using (var dacte = new Dacte(m))
+            {
+                dacte.Gerar();
+                dacte.Salvar(Path.Combine(OutputDirectory, "cte_obsfisco.pdf"));
+            }
+        }
+
+        [TestMethod]
+        public void FolhasAdicionais_NaturezaIeCnpjDoEmitente()
+        {
+            // Item 2.11: toda folha adicional traz natureza da operação, IE e CNPJ do emitente.
+            var m = Ler("cte_muitos_documentos.xml");
+            using (var dacte = new Dacte(m))
+            {
+                dacte.Gerar();
+                Assert.IsTrue(dacte.PdfDocument.PageCount > 1);
+            }
+
+            using (var dacte = new Dacte(m))
+            {
+                var campos = dacte.MontarCabecalho(out _).Drawables.OfType<FlexibleLine>().SelectMany(l => l.Elementos).OfType<Campo>().ToList();
+                var natureza = campos.Single(c => c.Cabecalho == "CFOP - Natureza da operação");
+                StringAssert.Contains(natureza.Conteudo, m.NaturezaOperacao);
+                Assert.AreEqual(Formatador.FormatarCpfCnpj(m.Emitente.CnpjCpf), campos.Single(c => c.Cabecalho == "CNPJ/CPF do emitente").Conteudo);
+                Assert.AreEqual(m.Emitente.Ie, campos.Single(c => c.Cabecalho == "Inscrição estadual do emitente").Conteudo);
+            }
         }
 
         [TestMethod]

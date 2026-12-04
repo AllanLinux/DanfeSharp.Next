@@ -1,5 +1,6 @@
 ﻿using DanfeSharp.Next.Graphics;
 using System;
+using System.Linq;
 
 namespace DanfeSharp.Next
 {
@@ -8,7 +9,14 @@ namespace DanfeSharp.Next
         public String Texto { get; private set; }
         public AlinhamentoHorizontal AlinhamentoHorizontal { get; set; }
         public AlinhamentoVertical AlinhamentoVertical { get; set; }
-        public float TamanhoFonte { get; set; }     
+        public float TamanhoFonte { get; set; }
+
+        public bool Negrito { get; set; }
+
+        /// <summary>
+        /// Escreve o texto em cinza (#797979).
+        /// </summary>
+        public bool Cinza { get; set; }
 
         public TextoSimples(Estilo estilo, String texto) : base(estilo)
         {
@@ -27,7 +35,8 @@ namespace DanfeSharp.Next
             {
                 var r = BoundingBox.InflatedRetangle(0.75F);
 
-                var tb = new TextBlock(Texto, Estilo.CriarFonteRegular(TamanhoFonte));
+                var texto = Cinza ? String.Join("\n", Texto.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None).Select(l => TextBlock.MarcadorCinza + l)) : Texto;
+                var tb = new TextBlock(texto, Negrito ? Estilo.CriarFonteNegrito(TamanhoFonte) : Estilo.CriarFonteRegular(TamanhoFonte));
                 tb.AlinhamentoHorizontal = AlinhamentoHorizontal;
                 tb.Width = r.Width;
               

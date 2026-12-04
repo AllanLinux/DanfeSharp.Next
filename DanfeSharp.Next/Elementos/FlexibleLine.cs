@@ -8,7 +8,7 @@ namespace DanfeSharp.Next
     /// <summary>
     /// Linha flexível que posiciona e muda a largura dos seus elementos de forma proporcional.
     /// </summary>
-    internal class FlexibleLine : DrawableBase
+    internal class FlexibleLine : DrawableBase, IAlturaNecessaria
     {
         /// <summary>
         /// Elementos em ordem da linha.
@@ -30,6 +30,40 @@ namespace DanfeSharp.Next
         {
             Width = width;
             Height = height;
+        }
+
+        /// <summary>
+        /// A altura definida, ou a maior altura necessária entre os elementos que não cabem nela (MOC 7.0 Anexo II,
+        /// item 3.1: conteúdo em mais de uma linha em vez de fonte abaixo do mínimo).
+        /// </summary>
+        public override float Height
+        {
+            get
+            {
+                float h = base.Height;
+                if (Width > 0 && ElementosLargurasP.Count == Elementos.Count)
+                {
+                    for (int i = 0; i < Elementos.Count; i++)
+                    {
+                        if (Elementos[i] is IAlturaNecessaria e)
+                            h = Math.Max(h, e.AlturaNecessaria(Width * ElementosLargurasP[i] / 100F));
+                    }
+                }
+                return h;
+            }
+            set => base.Height = value;
+        }
+
+        public float AlturaNecessaria(float largura)
+        {
+            float h = base.Height;
+            if (ElementosLargurasP.Count != Elementos.Count) return h;
+            for (int i = 0; i < Elementos.Count; i++)
+            {
+                if (Elementos[i] is IAlturaNecessaria e)
+                    h = Math.Max(h, e.AlturaNecessaria(largura * ElementosLargurasP[i] / 100F));
+            }
+            return h;
         }
 
         public virtual FlexibleLine ComElemento(DrawableBase db)

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Drawing;
 using DanfeSharp.Next.Graphics;
 
 namespace DanfeSharp.Next
@@ -22,6 +23,11 @@ namespace DanfeSharp.Next
         /// </summary>
         public bool Emoldurado { get; set; }
 
+        /// <summary>
+        /// Centraliza o título emoldurado na faixa (ex.: "QR CODE" nos modelos da NT 2026.010).
+        /// </summary>
+        public bool Centralizado { get; set; }
+
         public CabecalhoBloco(Estilo estilo, String cabecalho) : base(estilo)
         {
             Cabecalho = cabecalho ?? throw new ArgumentNullException(cabecalho);
@@ -35,10 +41,20 @@ namespace DanfeSharp.Next
 
             if (Emoldurado)
             {
+                gfx.BeginLocalState();
+                gfx.SetFillColor(Constantes.CinzaFaixaTitulo, Constantes.CinzaFaixaTitulo, Constantes.CinzaFaixaTitulo);
+                gfx.DrawRectangle(BoundingBox);
+                gfx.Fill();
+                gfx.EndLocalState();
+
                 gfx.DrawRectangle(BoundingBox);
                 gfx.Stroke();
-                gfx.DrawString(Cabecalho.ToUpper(), BoundingBox.CutLeft(RecuoEmoldurado), FonteEmoldurado,
-                    AlinhamentoHorizontal.Esquerda, AlinhamentoVertical.Centro);
+                // O título é todo em maiúsculas, sem descendentes: centraliza a altura das letras na faixa, e não
+                // a altura da linha, que deixaria o texto alto demais.
+                var fonte = FonteEmoldurado;
+                var texto = Cabecalho.ToUpper();
+                float x = Centralizado ? X + (Width - fonte.MedirLarguraTexto(texto)) / 2F : X + RecuoEmoldurado;
+                gfx.ShowText(texto, new PointF(x, Y + (Height - fonte.Ascendente) / 2F), fonte);
                 return;
             }
 

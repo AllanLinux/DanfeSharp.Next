@@ -21,7 +21,8 @@ namespace DanfeSharp.Next
             var r = BoundingBox.InflatedRetangle(1);
 
             var f1 = Estilo.CriarFonteNegrito(14);
-            var f2 = Estilo.CriarFonteNegrito(11F);
+            // Nos modelos da NT 2026.010 só "NF-e" fica em negrito no canhoto.
+            var f2 = Estilo.CamposModeloNt2026010 ? Estilo.CriarFonteRegular(11F) : Estilo.CriarFonteNegrito(11F);
 
             gfx.DrawString("NF-e", r, f1, AlinhamentoHorizontal.Centro);
 

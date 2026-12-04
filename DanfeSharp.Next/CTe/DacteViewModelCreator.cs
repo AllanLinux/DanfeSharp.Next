@@ -51,7 +51,7 @@ namespace DanfeSharp.Next.CTe
 
         public static DacteViewModel CreateFromXml(CteProc proc)
         {
-            var inf = proc?.CTe?.infCte ?? throw new ArgumentException("O CT-e não possui o grupo infCte.", nameof(proc));
+            var inf = proc?.CTe?.infCte ?? throw new ArgumentException("O CT-e não possui o grupo infCte no namespace http://www.portalfiscal.inf.br/cte.", nameof(proc));
             var ide = inf.ide;
 
             if (ide.mod != 57)
@@ -107,10 +107,18 @@ namespace DanfeSharp.Next.CTe
             }
 
             ExtrairImpostos(m, inf.imp);
-            ExtrairDocumentos(m, norm?.infDoc);
+            // Leiaute 1.04: os documentos ficavam no remetente, não em infCTeNorm/infDoc.
+            var infDoc = norm?.infDoc;
+            if (infDoc == null && inf.rem != null && (inf.rem.infNFe.Count + inf.rem.infNF.Count + inf.rem.infOutros.Count) > 0)
+                infDoc = new InfDocCte { infNFe = inf.rem.infNFe, infNF = inf.rem.infNF, infOutros = inf.rem.infOutros };
+
+            ExtrairDocumentos(m, infDoc);
             ExtrairModal(m, norm?.infModal);
-            m.Observacoes = Observacoes(inf.compl);
-            m.InformacoesFisco = String.Join(" ", new[] { inf.imp?.infAdFisco }.Concat(inf.compl?.ObsFisco.Select(o => $"{o.xCampo}: {o.xTexto}") ?? Enumerable.Empty<String>()).Where(s => !String.IsNullOrWhiteSpace(s)));
+            // Manual do DACTE, item 3: ObsCont no quadro do emissor e ObsFisco no reservado ao fisco. O infAdFisco não tem
+            // quadro próprio no DACTE; vai para as observações, para não deixar de ser impresso (item 2.2).
+            m.Observacoes = Observacoes(inf.compl, inf.imp?.infAdFisco);
+            m.UsoExclusivoEmissor = ParesCampoTexto(inf.compl?.ObsCont);
+            m.InformacoesFisco = ParesCampoTexto(inf.compl?.ObsFisco);
 
             return m;
         }
@@ -266,15 +274,24 @@ namespace DanfeSharp.Next.CTe
                 AdicionarCampos(campos, filho, nome);
         }
 
-        private static String Observacoes(ComplCte compl)
+        private static String ParesCampoTexto(List<ObsCte> obs)
         {
-            if (compl == null) return null;
-
+            if (obs == null || obs.Count == 0) return null;
             var sb = new StringBuilder();
-            if (!String.IsNullOrWhiteSpace(compl.xObs)) sb.Append(compl.xObs.Trim());
+            foreach (var o in obs)
+            {
+                if (String.IsNullOrWhiteSpace(o.xCampo)) { if (sb.Length > 0) sb.Append(' '); sb.Append(o.xTexto); }
+                else sb.AppendChaveValor(o.xCampo, o.xTexto);
+            }
+            return sb.ToString();
+        }
 
-            foreach (var o in compl.ObsCont)
-                sb.AppendChaveValor(o.xCampo, o.xTexto);
+        private static String Observacoes(ComplCte compl, String infAdFisco)
+        {
+            var sb = new StringBuilder();
+            if (!String.IsNullOrWhiteSpace(compl?.xObs)) sb.Append(compl.xObs.Trim());
+            if (!String.IsNullOrWhiteSpace(infAdFisco)) sb.AppendChaveValor("Informações adicionais de interesse do fisco", infAdFisco.Trim());
+            if (compl == null) return sb.Length > 0 ? sb.ToString() : null;
 
             if (!String.IsNullOrWhiteSpace(compl.xCaracAd)) sb.AppendChaveValor("Característica adicional do transporte", compl.xCaracAd);
             if (!String.IsNullOrWhiteSpace(compl.xCaracSer)) sb.AppendChaveValor("Característica adicional do serviço", compl.xCaracSer);

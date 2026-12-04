@@ -129,7 +129,15 @@ namespace DanfeSharp.Next.CTe
         public List<DocumentoOriginarioViewModel> Documentos { get; set; }
 
         public String Observacoes { get; set; }
+        /// <summary>
+        /// Quadro "Reservado ao fisco": xCampo e xTexto de ObsFisco (manual do DACTE, item 3, correlação dos campos).
+        /// </summary>
         public String InformacoesFisco { get; set; }
+
+        /// <summary>
+        /// Quadro "Uso exclusivo do emissor do CT-e": xCampo e xTexto de ObsCont (manual do DACTE, item 3).
+        /// </summary>
+        public String UsoExclusivoEmissor { get; set; }
 
         /// <summary>
         /// RNTRC da empresa, no modal rodoviário.

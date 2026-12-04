@@ -1,5 +1,6 @@
 ﻿using DanfeSharp.Next.Graphics;
 using System;
+using System.Collections.Generic;
 
 namespace DanfeSharp.Next
 {
@@ -16,6 +17,11 @@ namespace DanfeSharp.Next
             _tbConteudo = new TextBlock(conteudo ?? String.Empty, estilo.FonteCampoConteudo);
             IsConteudoNegrito = false;
         }
+
+        /// <summary>
+        /// Já cresce com o conteúdo (<see cref="Height"/>) ou continua em outra folha.
+        /// </summary>
+        public override float AlturaNecessaria(float largura) => 0;
 
         protected override void DesenharConteudo(Gfx gfx)
         {
@@ -36,6 +42,25 @@ namespace DanfeSharp.Next
             {
                 base.Height = value;
             }
+        }
+
+        /// <summary>
+        /// Linhas do conteúdo que não couberam após <see cref="LimitarAltura"/>.
+        /// </summary>
+        public List<String> LinhasExcedentes => _tbConteudo.LinhasExcedentes;
+
+        /// <summary>
+        /// Limita o campo a uma altura máxima, em mm: o conteúdo que não couber fica em <see cref="LinhasExcedentes"/>.
+        /// Mantém ao menos uma linha.
+        /// </summary>
+        public void LimitarAltura(float alturaMaxima)
+        {
+            _tbConteudo.MaximoLinhas = null;
+            if (Height <= alturaMaxima) return;
+
+            float semConteudo = Estilo.FonteCampoCabecalho.AlturaLinha + Estilo.PaddingSuperior + 2 * Estilo.PaddingInferior;
+            int linhas = (int)Math.Floor((alturaMaxima - semConteudo) / _tbConteudo.Fonte.AlturaLinha);
+            _tbConteudo.MaximoLinhas = Math.Max(1, linhas);
         }
 
         public override string Conteudo { get => base.Conteudo; set { base.Conteudo = value; } }

@@ -66,7 +66,7 @@ namespace DanfeSharp.Next.CTe
         public IdeCte ide { get; set; }
         public ComplCte compl { get; set; }
         public ParticipanteCte emit { get; set; }
-        public ParticipanteCte rem { get; set; }
+        public RemetenteCte rem { get; set; }
         public ParticipanteCte exped { get; set; }
         public ParticipanteCte receb { get; set; }
         public ParticipanteCte dest { get; set; }
@@ -202,6 +202,28 @@ namespace DanfeSharp.Next.CTe
         public bool ShouldSerializeenderExped() => false;
         public bool ShouldSerializeenderReceb() => false;
         public bool ShouldSerializeenderDest() => false;
+    }
+
+    /// <summary>
+    /// Remetente. No leiaute 1.04 do CT-e os documentos transportados (infNF, infNFe, infOutros) ficavam neste grupo;
+    /// a partir do 2.00 passaram para infCTeNorm/infDoc.
+    /// </summary>
+    [Serializable]
+    [XmlType(Namespace = Namespaces.CTe)]
+    public class RemetenteCte : ParticipanteCte
+    {
+        [XmlElement("infNF")]
+        public List<InfNFCte> infNF { get; set; } = new List<InfNFCte>();
+
+        [XmlElement("infNFe")]
+        public List<InfNFeCte> infNFe { get; set; } = new List<InfNFeCte>();
+
+        [XmlElement("infOutros")]
+        public List<InfOutrosCte> infOutros { get; set; } = new List<InfOutrosCte>();
+
+        public bool ShouldSerializeinfNF() => infNF.Count > 0;
+        public bool ShouldSerializeinfNFe() => infNFe.Count > 0;
+        public bool ShouldSerializeinfOutros() => infOutros.Count > 0;
     }
 
     [Serializable]

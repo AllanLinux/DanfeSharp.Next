@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 using DanfeSharp.Next.Graphics;
 using DanfeSharp.Next.Elementos;
 using DanfeSharp.Next.Modelo;
@@ -61,6 +62,22 @@ namespace DanfeSharp.Next.Blocos
         }
 
         public override float Height { get => MainVerticalStack.Height; set => throw new NotSupportedException(); }
+
+        /// <summary>
+        /// Repassa a largura às linhas, para que a altura do bloco já considere os campos que precisam de mais de uma
+        /// linha antes de o bloco ser posicionado.
+        /// </summary>
+        public override float Width
+        {
+            get => base.Width;
+            set
+            {
+                base.Width = value;
+                if (MainVerticalStack == null) return;
+                MainVerticalStack.Width = value;
+                foreach (var linha in MainVerticalStack.Drawables.OfType<FlexibleLine>()) linha.Width = value;
+            }
+        }
         public override bool PossuiContono => false;            
     }
 }

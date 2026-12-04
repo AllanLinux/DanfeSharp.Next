@@ -271,6 +271,28 @@ namespace DanfeSharp.Next.Modelo
 
         public String ContingenciaJustificativa { get; set; }
 
+        /// <summary>
+        /// Contingência com DANFE em formulário de segurança (FS ou FS-DA), MOC 7.0 Anexo II, item 3.9.2.
+        /// </summary>
+        public bool IsContingenciaFormularioSeguranca => TipoEmissao == FormaEmissao.ContingenciaFS || TipoEmissao == FormaEmissao.ContingenciaFSDA;
+
+        /// <summary>
+        /// Contingência com prévio registro do EPEC, MOC 7.0 Anexo II, item 3.9.3.
+        /// </summary>
+        public bool IsContingenciaEpec => TipoEmissao == FormaEmissao.ContingenciaDPEC;
+
+        /// <summary>
+        /// Conteúdo de 36 dígitos do código de barras adicional "Dados da NF-e" (FS e FS-DA), MOC 7.0 Anexo II,
+        /// item 3.9.2: cUF, tpEmis, CNPJ/CPF, vNF, ICMSp, ICMSs, DD e DV.
+        /// </summary>
+        public String DadosNFeContingencia { get; set; }
+
+        /// <summary>
+        /// Número, data e hora do protocolo de autorização do EPEC (MOC 7.0 Anexo II, item 3.9.3). Não vem no XML
+        /// da NF-e: informe-o ou use <see cref="DanfeViewModelCreator.DefinirProtocoloEpec"/> com o XML do evento.
+        /// </summary>
+        public String ProtocoloEpec { get; set; }
+
         #endregion
 
         public DanfeViewModel ()
@@ -332,19 +354,35 @@ namespace DanfeSharp.Next.Modelo
             }
         }
 
-        public virtual String TextoAdicionalFisco()
+        /// <summary>
+        /// Conteúdo do quadro "Reservado ao Fisco". Fica vazio: o MOC 7.0 Anexo II, item 3.1.9, diz que o contribuinte
+        /// não deve preenchê-lo. O aviso de contingência vai no início das informações complementares
+        /// (<see cref="TextoContingencia"/>).
+        /// </summary>
+        public virtual String TextoAdicionalFisco() => String.Empty;
+
+        /// <summary>
+        /// Aviso da emissão em contingência, com data, hora e justificativa, impresso em destaque no início das
+        /// informações complementares (MOC 7.0 Anexo II, capítulo 3). Vazio na emissão normal.
+        /// </summary>
+        public virtual String TextoContingencia()
         {
             StringBuilder sb = new StringBuilder();
 
-            if (TipoEmissao == FormaEmissao.ContingenciaSVCAN || TipoEmissao == FormaEmissao.ContingenciaSVCRS)
+            var nomeContingencia = TipoEmissao switch
             {
-                sb.Append("Contingência ");
+                FormaEmissao.ContingenciaSVCAN => "DANFE EM CONTINGÊNCIA SVC-AN",
+                FormaEmissao.ContingenciaSVCRS => "DANFE EM CONTINGÊNCIA SVC-RS",
+                FormaEmissao.ContingenciaSCAN => "DANFE EM CONTINGÊNCIA SCAN",
+                FormaEmissao.ContingenciaFS => "DANFE EM CONTINGÊNCIA FS",
+                FormaEmissao.ContingenciaFSDA => "DANFE EM CONTINGÊNCIA FS-DA",
+                FormaEmissao.ContingenciaDPEC => "DANFE EM CONTINGÊNCIA EPEC",
+                _ => null
+            };
 
-                if (TipoEmissao == FormaEmissao.ContingenciaSVCAN)
-                    sb.Append("SVC-AN");
-
-                if (TipoEmissao == FormaEmissao.ContingenciaSVCRS)
-                    sb.Append("SVC-RS");
+            if (nomeContingencia != null)
+            {
+                sb.Append(nomeContingencia);
 
                 if(ContingenciaDataHora.HasValue)
                 {
@@ -366,7 +404,12 @@ namespace DanfeSharp.Next.Modelo
         public virtual String TextoAdicional()
         {
             StringBuilder sb = new StringBuilder();
-           
+
+            // O aviso de contingência abre o campo, em destaque (MOC 7.0 Anexo II, capítulo 3).
+            var contingencia = TextoContingencia();
+            if (!String.IsNullOrEmpty(contingencia))
+                sb.Append(contingencia).Append("\r\n");
+
             if (!String.IsNullOrEmpty(InformacoesComplementares))
                 sb.AppendChaveValor("Inf. Contribuinte", InformacoesComplementares).Replace(";", "\r\n");
 

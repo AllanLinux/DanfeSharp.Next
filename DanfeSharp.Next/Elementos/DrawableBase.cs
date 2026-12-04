@@ -28,7 +28,7 @@ namespace DanfeSharp.Next
             if (Width <= 0) throw new InvalidOperationException("Width is invalid.");
             if (Height <= 0) throw new InvalidOperationException("Height is invalid.");
             if (X < 0) throw new InvalidOperationException("X is invalid.");
-            if (Y < 0) throw new InvalidOperationException("X is invalid.");
+            if (Y < 0) throw new InvalidOperationException("Y is invalid.");
         }
 
         public virtual void SetPosition(float x, float y)

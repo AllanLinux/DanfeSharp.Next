@@ -17,6 +17,7 @@ namespace DanfeSharp.Next.CTe
     {
         private const float Margem = 4F;
         private const float AlturaCabecalho = 34F;
+        private const float AlturaMinimaTabela = 12F;
 
         public DacteViewModel ViewModel { get; private set; }
 
@@ -28,6 +29,8 @@ namespace DanfeSharp.Next.CTe
         {
             ViewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
             _Estilo = CriarEstilo(5.5F, 8F);
+            // MOC do CT-e, Anexo II, item 2.2: o conteúdo pode ir em mais de uma linha; nada é cortado.
+            _Estilo.QuebrarConteudoCampos = true;
             _EstiloTabela = CriarEstilo();
             DefinirMetadados("DACTE", "DACTE (Documento auxiliar do CT-e)", ViewModel.ChaveAcesso);
         }
@@ -38,6 +41,7 @@ namespace DanfeSharp.Next.CTe
 
             var tabela = CriarTabelaDocumentos();
             var paginas = new List<Tuple<Gfx, Campo>>();
+            List<String> observacoesRestantes = null;
 
             try
             {
@@ -56,36 +60,58 @@ namespace DanfeSharp.Next.CTe
                     topo.Draw(gfx);
 
                     var corpo = area.CutTop(topo.Height);
+                    var cabecalhoDocumentos = new CabecalhoBloco(_Estilo, primeira ? "DOCUMENTOS ORIGINÁRIOS" : "DOCUMENTOS ORIGINÁRIOS (CONTINUAÇÃO)") { Width = corpo.Width };
+                    float minimoTabela = cabecalhoDocumentos.Height + AlturaMinimaTabela;
+                    int observacoesAntes = observacoesRestantes?.Count ?? 0;
 
                     if (primeira)
                     {
-                        var rodape = MontarRodape();
+                        var rodape = MontarRodape(out var observacoes);
                         Preparar(rodape, area.Width);
+
+                        // Item 2.11 do manual do DACTE: as observações que não cabem, deixando espaço para a tabela de
+                        // documentos, continuam nas folhas adicionais.
+                        float falta = rodape.Height + minimoTabela - corpo.Height;
+                        if (falta > 0) observacoes.LimitarAltura(observacoes.Height - falta);
+                        observacoesRestantes = observacoes.LinhasExcedentes.ToList();
+
                         rodape.SetPosition(area.X, area.Bottom - rodape.Height);
                         rodape.Draw(gfx);
                         corpo = corpo.CutBottom(rodape.Height);
                     }
+                    else if (observacoesRestantes.Count > 0)
+                    {
+                        var continuacao = new CampoMultilinha("Observações", String.Join("\n", observacoesRestantes), _Estilo) { Width = corpo.Width };
+                        continuacao.LimitarAltura(corpo.Height);
+                        continuacao.SetPosition(corpo.X, corpo.Y);
+                        continuacao.Draw(gfx);
+                        observacoesRestantes = continuacao.LinhasExcedentes.ToList();
+                        corpo = corpo.CutTop(continuacao.Height);
+                    }
 
                     int linhaAnterior = tabela.LinhaAtual;
-                    var cabecalhoDocumentos = new CabecalhoBloco(_Estilo, primeira ? "DOCUMENTOS ORIGINÁRIOS" : "DOCUMENTOS ORIGINÁRIOS (CONTINUAÇÃO)") { Width = corpo.Width };
-                    cabecalhoDocumentos.SetPosition(corpo.X, corpo.Y);
-                    cabecalhoDocumentos.Draw(gfx);
+                    if (corpo.Height >= minimoTabela)
+                    {
+                        cabecalhoDocumentos.SetPosition(corpo.X, corpo.Y);
+                        cabecalhoDocumentos.Draw(gfx);
 
-                    var areaTabela = corpo.CutTop(cabecalhoDocumentos.Height);
-                    tabela.SetPosition(areaTabela.Location);
-                    tabela.SetSize(areaTabela.Size);
-                    tabela.Draw(gfx);
-                    gfx.StrokeRectangle(areaTabela, 0.25F);
-                    gfx.Stroke();
+                        var areaTabela = corpo.CutTop(cabecalhoDocumentos.Height);
+                        tabela.SetPosition(areaTabela.Location);
+                        tabela.SetSize(areaTabela.Size);
+                        tabela.Draw(gfx);
+                        gfx.StrokeRectangle(areaTabela, 0.25F);
+                        gfx.Stroke();
+                    }
 
-                    if (ViewModel.IsHomologacao) DesenharAvisoHomologacao(gfx, corpo);
+                    if (ViewModel.IsHomologacao) DesenharAvisoHomologacao(gfx, corpo.Height >= 20F ? corpo : area);
 
                     if (ImprimirCreditos)
                         gfx.DrawString(Creditos, new RectangleF(area.X, area.Bottom + 0.5F, area.Width, 3F), new Fonte(FonteItalico, 6), AlinhamentoHorizontal.Direita);
 
-                    bool terminou = tabela.LinhaAtual >= tabela.Linhas.Count;
-                    bool semProgresso = !primeira && tabela.LinhaAtual == linhaAnterior;
-                    if (terminou || semProgresso) break;
+                    bool terminou = tabela.LinhaAtual >= tabela.Linhas.Count && observacoesRestantes.Count == 0;
+                    bool semProgresso = !primeira && tabela.LinhaAtual == linhaAnterior && observacoesRestantes.Count == observacoesAntes;
+                    if (terminou) break;
+                    if (semProgresso) throw new InvalidOperationException("O conteúdo do DACTE não coube nas folhas.");
                 }
 
                 // Número das folhas, conhecido só no final.
@@ -127,7 +153,7 @@ namespace DanfeSharp.Next.CTe
             var pilha = new VerticalStack();
 
             pilha.Add(MontarCanhoto(), new LinhaTracejada(2));
-            pilha.Add(MontarIdentificacao(out campoFolha));
+            pilha.Add(MontarIdentificacao(out campoFolha), LinhaEmitente());
 
             pilha.Add(Linha()
                 .ComCampo("Tipo do CT-e", m.DescricaoTipoCte, AlinhamentoHorizontal.Centro)
@@ -135,7 +161,7 @@ namespace DanfeSharp.Next.CTe
                 .ComCampo("Protocolo de autorização de uso", m.ProtocoloAutorizacao, AlinhamentoHorizontal.Centro)
                 .ComLarguras(20, 28, 0));
 
-            pilha.Add(Linha().ComCampo("CFOP - Natureza da operação", $"{m.Cfop} - {m.NaturezaOperacao}").ComLarguras(100));
+            pilha.Add(LinhaNatureza());
 
             pilha.Add(Linha()
                 .ComCampo("Início da prestação", m.InicioPrestacao)
@@ -188,12 +214,26 @@ namespace DanfeSharp.Next.CTe
 
         #region Cabeçalho (todas as folhas)
 
-        private VerticalStack MontarCabecalho(out Campo campoFolha)
+        internal VerticalStack MontarCabecalho(out Campo campoFolha)
         {
             var pilha = new VerticalStack();
-            pilha.Add(MontarIdentificacao(out campoFolha));
+            // Item 2.11 do manual do DACTE: identificação do emitente (com IE e CNPJ), DACTE, número, série, folhas,
+            // código de barras, natureza da operação e chave de acesso, como na primeira folha.
+            pilha.Add(MontarIdentificacao(out campoFolha), LinhaEmitente(), LinhaNatureza());
             return pilha;
         }
+
+        /// <summary>
+        /// CNPJ e inscrição estadual do emitente (manual do DACTE, item 3: emit/CNPJ e emit/IE no quadro do emitente).
+        /// </summary>
+        private LinhaCampos LinhaEmitente() => (LinhaCampos)Linha()
+            .ComCampo("CNPJ/CPF do emitente", Formatador.FormatarCpfCnpj(ViewModel.Emitente?.CnpjCpf), AlinhamentoHorizontal.Centro)
+            .ComCampo("Inscrição estadual do emitente", ViewModel.Emitente?.Ie, AlinhamentoHorizontal.Centro)
+            .ComLargurasIguais();
+
+        private LinhaCampos LinhaNatureza() => (LinhaCampos)Linha()
+            .ComCampo("CFOP - Natureza da operação", $"{ViewModel.Cfop} - {ViewModel.NaturezaOperacao}")
+            .ComLarguras(100);
 
         private FlexibleLine MontarIdentificacao(out Campo campoFolha)
         {
@@ -221,7 +261,7 @@ namespace DanfeSharp.Next.CTe
 
             var chave = new VerticalStack();
             chave.Add(new Barcode128C(m.ChaveAcesso, _Estilo, 70F) { Height = AlturaCabecalho - Constantes.CampoAltura - 11F },
-                new Campo("Chave de acesso", Formatador.FormatarChaveAcesso(m.ChaveAcesso), _Estilo, AlinhamentoHorizontal.Centro),
+                new Campo("Chave de acesso", Formatador.FormatarChaveAcesso(m.ChaveAcesso), _Estilo, AlinhamentoHorizontal.Centro) { LinhaUnica = true },
                 new TextoSimples(_Estilo, "Consulta de autenticidade no portal nacional do CT-e, no site da Sefaz autorizadora ou em http://www.cte.fazenda.gov.br")
                 {
                     Height = 11F,
@@ -267,8 +307,8 @@ namespace DanfeSharp.Next.CTe
             var pilha = new VerticalStack();
 
             pilha.Add(
-                new Campo(titulo, p?.RazaoSocial, _Estilo),
-                new Campo("Endereço", Endereco(p), _Estilo),
+                Linha().ComCampo(titulo, p?.RazaoSocial).ComLarguras(100),
+                Linha().ComCampo("Endereço", Endereco(p)).ComLarguras(100),
                 Linha()
                     .ComCampo("Município", p?.Municipio)
                     .ComCampo("UF", p?.EnderecoUf, AlinhamentoHorizontal.Centro)
@@ -379,7 +419,7 @@ namespace DanfeSharp.Next.CTe
 
         #region Rodapé da primeira folha
 
-        private VerticalStack MontarRodape()
+        private VerticalStack MontarRodape(out CampoMultilinha campoObservacoes)
         {
             var m = ViewModel;
             var pilha = new VerticalStack();
@@ -388,7 +428,8 @@ namespace DanfeSharp.Next.CTe
             if (!String.IsNullOrWhiteSpace(m.ChaveCteComplementado))
                 observacoes = $"CT-e complementado: {Formatador.FormatarChaveAcesso(m.ChaveCteComplementado)} {observacoes}".Trim();
 
-            pilha.Add(new CampoMultilinha("Observações", observacoes, _Estilo) { Height = 12 });
+            campoObservacoes = new CampoMultilinha("Observações", observacoes, _Estilo) { Height = 12 };
+            pilha.Add(campoObservacoes);
 
             pilha.Add(new CabecalhoBloco(_Estilo, $"INFORMAÇÕES ESPECÍFICAS DO MODAL {m.DescricaoModal}"));
 
@@ -404,12 +445,10 @@ namespace DanfeSharp.Next.CTe
                 pilha.Add(new CampoMultilinha("Dados do modal", String.Join("\n", m.InformacoesModal.Select(c => $"{c.Key}: {c.Value}")), _Estilo));
             }
 
-            var fisco = m.InformacoesFisco;
-            if (m.TipoEmissao != 1)
-                fisco = $"EMITIDO EM CONTINGÊNCIA (tpEmis {m.TipoEmissao}). {fisco}".Trim();
-
-            var usoEmissor = new CampoMultilinha("Uso exclusivo do emissor do CT-e", null, _Estilo);
-            var reservadoFisco = new CampoMultilinha("Reservado ao fisco", fisco, _Estilo);
+            // Manual do DACTE, item 3: ObsCont e ObsFisco. Item 2.2: nada que não conste do XML (antes ia aqui um aviso
+            // de contingência escrito pela biblioteca, e o item 2.8 reserva o quadro ao fisco).
+            var usoEmissor = new CampoMultilinha("Uso exclusivo do emissor do CT-e", m.UsoExclusivoEmissor, _Estilo);
+            var reservadoFisco = new CampoMultilinha("Reservado ao fisco", m.InformacoesFisco, _Estilo);
 
             pilha.Add(new FlexibleLine() { Height = 12 }
                 .ComElemento(usoEmissor)
@@ -423,7 +462,7 @@ namespace DanfeSharp.Next.CTe
 
         private void DesenharAvisoHomologacao(Gfx gfx, RectangleF area)
         {
-            var ts = new TextStack(area) { AlinhamentoVertical = AlinhamentoVertical.Centro, AlinhamentoHorizontal = AlinhamentoHorizontal.Centro, LineHeightScale = 0.9F }
+            var ts = new TextStack(area) { AlinhamentoVertical = AlinhamentoVertical.Centro, AlinhamentoHorizontal = AlinhamentoHorizontal.Centro, LineHeightScale = 1F }
                 .AddLine("SEM VALOR FISCAL", new Fonte(FonteRegular, 48))
                 .AddLine("AMBIENTE DE HOMOLOGAÇÃO", new Fonte(FonteRegular, 30));
 
@@ -465,8 +504,17 @@ namespace DanfeSharp.Next.CTe
         private static void Preparar(VerticalStack pilha, float largura)
         {
             pilha.Width = largura;
-            foreach (var d in pilha.Drawables.Where(d => d is CampoMultilinha || d is CabecalhoBloco))
+            foreach (var d in pilha.Drawables)
+            {
                 d.Width = largura;
+
+                // Linha com campos multilinha (uso do emissor / reservado ao fisco): cresce com o conteúdo mais alto.
+                if (d is FlexibleLine linha && linha.Elementos.Any(e => e is CampoMultilinha))
+                {
+                    linha.Posicionar();
+                    linha.Height = Math.Max(linha.Height, linha.Elementos.Max(e => e.Height));
+                }
+            }
         }
     }
 }

@@ -23,17 +23,16 @@ namespace DanfeSharp.Next.Blocos
             {
                 // Na paisagem, a altura é o recurso escasso: o total da nota fica na mesma linha, para sobrar
                 // espaço para a tabela de produtos.
-                linha.ComCampoNumerico("Valor total da nota", m.ValorTotalNota).ComLargurasIguais();
+                linha.ComCampoNumerico("Valor total da nota", m.ValorTotalNota).EmNegrito().ComLargurasIguais();
                 return;
             }
 
             linha.ComLargurasIguais();
 
-            // No modelo retrato da NT 2026.010, o valor total da nota fica sozinho na segunda linha,
-            // com a largura de um campo da linha de cima.
+            // No modelo retrato da NT 2026.010, o valor total da nota ocupa sozinho toda a segunda linha.
             AdicionarLinhaCampos()
-            .ComCampoNumerico("Valor total da nota", m.ValorTotalNota)
-            .ComLarguras(20F);
+            .ComCampoNumerico("Valor total da nota", m.ValorTotalNota).EmNegrito()
+            .ComLargurasIguais();
         }
 
         public override PosicaoBloco Posicao => PosicaoBloco.Topo;

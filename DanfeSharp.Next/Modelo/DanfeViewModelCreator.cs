@@ -11,7 +11,103 @@ namespace DanfeSharp.Next.Modelo
 {
     public static class DanfeViewModelCreator
     {
-        public readonly static IEnumerable<FormaEmissao> FormasEmissaoSuportadas = new FormaEmissao[]{ FormaEmissao.Normal, FormaEmissao.ContingenciaSVCAN, FormaEmissao.ContingenciaSVCRS };
+        public readonly static IEnumerable<FormaEmissao> FormasEmissaoSuportadas = new FormaEmissao[]
+        {
+            FormaEmissao.Normal, FormaEmissao.ContingenciaFS, FormaEmissao.ContingenciaSCAN, FormaEmissao.ContingenciaDPEC,
+            FormaEmissao.ContingenciaFSDA, FormaEmissao.ContingenciaSVCAN, FormaEmissao.ContingenciaSVCRS
+        };
+
+        /// <summary>
+        /// Formas de emissão em que o DANFE é impresso antes da autorização de uso, sem o protNFe
+        /// (MOC 7.0 Anexo II, itens 3.9.2 e 3.9.3).
+        /// </summary>
+        private static readonly FormaEmissao[] FormasEmissaoSemProtocolo = { FormaEmissao.ContingenciaFS, FormaEmissao.ContingenciaFSDA, FormaEmissao.ContingenciaDPEC };
+
+        /// <summary>
+        /// Monta os 36 dígitos do código de barras adicional "Dados da NF-e" (MOC 7.0 Anexo II, item 3.9.2):
+        /// cUF (2), tpEmis (1), CNPJ/CPF (14), vNF (14), ICMSp (1), ICMSs (1), DD (2) e DV (1).
+        /// </summary>
+        internal static String MontarDadosNFeContingencia(InfNFe infNfe, String chaveAcesso)
+        {
+            var dest = infNfe.dest;
+            var ender = dest?.Endereco;
+            bool exterior = ender != null && (ender.UF == "EX" || (ender.cMun ?? "").StartsWith("99"));
+
+            // UF do destinatário ou remetente pelos dois primeiros dígitos do código do município (IBGE); 99 no exterior.
+            String cUF = exterior ? "99"
+                : ender?.cMun?.Length >= 2 && Char.IsDigit(ender.cMun[0]) && Char.IsDigit(ender.cMun[1]) ? ender.cMun.Substring(0, 2)
+                : chaveAcesso.Substring(0, 2);
+
+            // CPF só tem dígitos; o CNPJ pode ter letras (CNPJ alfanumérico, NT Conjunta 2025.001), e o DV usa o valor
+            // ASCII - 48 de cada caractere.
+            String doc;
+            if (exterior) doc = "";
+            else if (!String.IsNullOrWhiteSpace(dest?.CNPJ))
+                doc = new String(dest.CNPJ.ToUpperInvariant().Where(c => (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z')).ToArray());
+            else
+                doc = new String((dest?.CPF ?? "").Where(c => c >= '0' && c <= '9').ToArray());
+            if (doc.Length > 14) doc = doc.Substring(doc.Length - 14);
+            var tot = infNfe.total.ICMSTot;
+            long vNF = (long)Math.Round(tot.vNF * 100, MidpointRounding.AwayFromZero);
+
+            var ide = infNfe.ide;
+            int dia = ide.dhEmi.HasValue ? ide.dhEmi.Value.DateTimeOffsetValue.Day : ide.dEmi?.Day ?? 0;
+
+            var sb = new StringBuilder()
+                .Append(cUF.PadLeft(2, '0'))
+                .Append((int)ide.tpEmis)
+                .Append(doc.PadLeft(14, '0'))
+                .Append(vNF.ToString().PadLeft(14, '0'))
+                .Append(tot.vICMS > 0 ? '1' : '2')
+                .Append(tot.vST > 0 ? '1' : '2')
+                .Append(dia.ToString("00"));
+
+            return sb.Append(CalcularDigitoModulo11(sb.ToString())).ToString();
+        }
+
+        /// <summary>
+        /// Dígito verificador calculado como o da chave de acesso: módulo 11 com pesos de 2 a 9 da direita para a esquerda.
+        /// </summary>
+        internal static int CalcularDigitoModulo11(String numero)
+        {
+            int soma = 0, peso = 2;
+            for (int i = numero.Length - 1; i >= 0; i--)
+            {
+                soma += (numero[i] - '0') * peso;
+                peso = peso == 9 ? 2 : peso + 1;
+            }
+
+            int resto = soma % 11;
+            return resto == 0 || resto == 1 ? 0 : 11 - resto;
+        }
+
+        /// <summary>
+        /// Lê o XML do evento EPEC (procEventoNFe, tpEvento 110140) e consigna no modelo o número, a data e a hora do
+        /// protocolo de autorização do EPEC (MOC 7.0 Anexo II, item 3.9.3).
+        /// </summary>
+        public static void DefinirProtocoloEpec(DanfeViewModel model, String xmlEvento)
+        {
+            if (model == null) throw new ArgumentNullException(nameof(model));
+            if (xmlEvento == null) throw new ArgumentNullException(nameof(xmlEvento));
+
+            DanfeSharp.Next.Eventos.ProcEventoNFe proc;
+            using (var reader = new StringReader(xmlEvento))
+                proc = (DanfeSharp.Next.Eventos.ProcEventoNFe)new XmlSerializer(typeof(DanfeSharp.Next.Eventos.ProcEventoNFe)).Deserialize(reader);
+
+            var inf = proc?.evento?.infEvento;
+            var ret = proc?.retEvento?.infEvento;
+
+            if (inf?.tpEvento != "110140")
+                throw new ArgumentException("O XML não é de um evento EPEC (tpEvento 110140).", nameof(xmlEvento));
+
+            if (!String.IsNullOrWhiteSpace(model.ChaveAcesso) && inf.chNFe != model.ChaveAcesso)
+                throw new ArgumentException("O evento EPEC é de outra NF-e (chNFe diferente da chave de acesso).", nameof(xmlEvento));
+
+            if (String.IsNullOrWhiteSpace(ret?.nProt))
+                throw new ArgumentException("O evento EPEC não possui o protocolo de autorização (retEvento/nProt).", nameof(xmlEvento));
+
+            model.ProtocoloEpec = $"{ret.nProt} {ret.dhRegEvento?.DateTimeOffsetValue.DateTime.ToString("dd/MM/yyyy HH:mm:ss")}".Trim();
+        }
 
         internal static EmpresaViewModel CreateEmpresaFrom(Empresa empresa)
         {
@@ -161,6 +257,9 @@ namespace DanfeSharp.Next.Modelo
 
         internal static CalculoImpostoViewModel CriarCalculoImpostoViewModel(ICMSTotal i)
         {
+            if (i == null)
+                throw new ArgumentException("A nota não possui o grupo total/ICMSTot, obrigatório no leiaute da NF-e e da NFC-e.", nameof(i));
+
             return new CalculoImpostoViewModel()
             {
                 ValorAproximadoTributos = i.vTotTrib,
@@ -239,6 +338,8 @@ namespace DanfeSharp.Next.Modelo
 
             var imposto = det.imposto;
 
+            produto.PossuiIcms = imposto?.ICMS?.ICMS != null;
+
             if (imposto != null)
             {
                 if (imposto.ICMS != null)
@@ -303,8 +404,9 @@ namespace DanfeSharp.Next.Modelo
         {
             DanfeViewModel model = new DanfeViewModel();
 
-            var nfe = procNfe.NFe;
-            var infNfe = nfe.infNFe;
+            var nfe = procNfe?.NFe;
+            var infNfe = nfe?.infNFe
+                ?? throw new ArgumentException("A NF-e não possui o grupo infNFe no namespace http://www.portalfiscal.inf.br/nfe.", nameof(procNfe));
             var ide = infNfe.ide;
             model.TipoEmissao = ide.tpEmis;
 
@@ -323,15 +425,28 @@ namespace DanfeSharp.Next.Modelo
             // NT 2026.010 item 4.5: QR Code do grupo ZX, exibido no DANFE quando informado no XML.
             model.QrCode = String.IsNullOrWhiteSpace(nfe.infNFeSupl?.qrCode) ? null : nfe.infNFeSupl.qrCode.Trim();
 
-            var infProt = procNfe.protNFe.infProt;
-            model.CodigoStatusReposta = infProt.cStat;
-            model.DescricaoStatusReposta = infProt.xMotivo;
+            // MOC 7.0 Anexo II, item 3.9.1: na emissão normal e em contingência SVC, o DANFE é impresso após a
+            // autorização de uso, com o protocolo no campo 2. Em FS, FS-DA (3.9.2) e EPEC (3.9.3) ele é impresso antes.
+            var infProt = procNfe.protNFe?.infProt;
+            if (infProt == null && !FormasEmissaoSemProtocolo.Contains(model.TipoEmissao))
+                throw new ArgumentException("A NF-e não possui o protocolo de autorização de uso (protNFe). O DANFE só pode ser impresso após a autorização de uso (MOC 7.0, Anexo II, item 3.9.1).", nameof(procNfe));
+
+            if (infProt != null)
+            {
+                model.CodigoStatusReposta = infProt.cStat;
+                model.DescricaoStatusReposta = infProt.xMotivo;
+            }
 
             model.TipoAmbiente = (int)ide.tpAmb;
             model.NfNumero = ide.nNF;
             model.NfSerie = ide.serie;
             model.NaturezaOperacao = ide.natOp;
-            model.ChaveAcesso = procNfe.NFe.infNFe.Id.Substring(3);
+            // Id = "NFe" + chave de acesso (44 caracteres). Aceita também a chave sem o prefixo. Formato da chave:
+            // 6 dígitos (cUF, AAMM), CNPJ/CPF com letras maiúsculas permitidas e 26 dígitos (NT Conjunta 2025.001).
+            var id = procNfe.NFe.infNFe.Id?.Trim() ?? "";
+            var chave = id.StartsWith("NFe", StringComparison.Ordinal) ? id.Substring(3) : id;
+            if (System.Text.RegularExpressions.Regex.IsMatch(chave, "^[0-9]{6}[0-9A-Z]{12}[0-9]{26}$")) model.ChaveAcesso = chave;
+            else throw new ArgumentException($"O atributo Id do infNFe deve ter \"NFe\" seguido dos 44 caracteres da chave de acesso (informado: \"{id}\").", nameof(procNfe));
             model.TipoNF = (int)ide.tpNF;
 
             model.Emitente = CreateEmpresaFrom(infNfe.emit);
@@ -392,12 +507,13 @@ namespace DanfeSharp.Next.Modelo
             }
 
             var transp = infNfe.transp;
-            var transportadora = transp.transporta;
+            var transportadora = transp?.transporta;
             var transportadoraModel = model.Transportadora;
 
-            transportadoraModel.ModalidadeFrete = (int)transp.modFrete;
+            // O grupo transp é obrigatório no leiaute, mas sem ele os campos do transportador apenas ficam em branco.
+            transportadoraModel.ModalidadeFrete = transp != null ? (int)transp.modFrete : 9;
 
-            if (transp.veicTransp != null)
+            if (transp?.veicTransp != null)
             {
                 transportadoraModel.VeiculoUf = transp.veicTransp.UF;
                 transportadoraModel.CodigoAntt = transp.veicTransp.RNTC;
@@ -415,7 +531,7 @@ namespace DanfeSharp.Next.Modelo
             }
 
 
-            var vol = transp.vol.FirstOrDefault();
+            var vol = transp?.vol?.FirstOrDefault();
 
             if (vol != null)
             {
@@ -435,19 +551,20 @@ namespace DanfeSharp.Next.Modelo
                 model.InformacoesAdicionaisFisco = procNfe.NFe.infNFe.infAdic.infAdFisco;
             }
 
-            var infoProto = procNfe.protNFe.infProt;
-
-            model.ProtocoloAutorizacao = String.Format(Formatador.Cultura, "{0} - {1}", infoProto.nProt, infoProto.dhRecbto.DateTimeOffsetValue.DateTime);
+            if (infProt != null)
+                model.ProtocoloAutorizacao = String.Format(Formatador.Cultura, "{0} - {1}", infProt.nProt, infProt.dhRecbto.DateTimeOffsetValue.DateTime);
 
             ExtrairDatas(model, infNfe);
 
-            // Contingência SVC-AN e SVC-RS
-            if(model.TipoEmissao == FormaEmissao.ContingenciaSVCAN || model.TipoEmissao == FormaEmissao.ContingenciaSVCRS)
+            // Data, hora e justificativa da entrada em contingência, informadas em destaque no DANFE.
+            if (model.TipoEmissao != FormaEmissao.Normal)
             {
-             
                 model.ContingenciaDataHora = ide.dhCont?.DateTimeOffsetValue.DateTime;
                 model.ContingenciaJustificativa = ide.xJust;
             }
+
+            if (model.IsContingenciaFormularioSeguranca)
+                model.DadosNFeContingencia = MontarDadosNFeContingencia(infNfe, model.ChaveAcesso);
 
             return model;
         }

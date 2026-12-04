@@ -68,6 +68,12 @@ namespace DanfeSharp.Next.Test
 
             var produto = model.Produtos[0];
             StringAssert.Contains(tabela.Linhas[0][0], "Cód. " + produto.Codigo.Trim());
+
+            // Como no modelo: informações adicionais, linha do NCM e unidade em cinza.
+            var cinza = TextBlock.MarcadorCinza.ToString();
+            StringAssert.Contains(tabela.Linhas[0][0], "\n" + cinza + produto.InformacoesAdicionais);
+            StringAssert.Contains(tabela.Linhas[0][0], "\n" + cinza + TextBlock.MarcadorAlinharDireita + "Cód. ");
+            StringAssert.EndsWith(tabela.Linhas[0][2], "\n" + cinza + produto.Unidade);
         }
 
         [TestMethod]
@@ -154,6 +160,44 @@ namespace DanfeSharp.Next.Test
         }
 
         [TestMethod]
+        public void TabelaProdutos_SemIbsCbsIs_IcmsEIpiNaMesmaColuna()
+        {
+            var model = Ler("v4_ReformaTributaria.xml");
+            var p = model.Produtos[0];
+            p.AliquotaCbs = p.AliquotaIbsUf = p.AliquotaIbsMunicipio = p.AliquotaIs = null;
+            p.ValorCbs = p.ValorIbsUf = p.ValorIbsMunicipio = p.ValorIs = null;
+            p.AliquotaIcms = 0;
+            p.ValorIcms = 0;
+            p.AliquotaIpi = 0;
+            p.ValorIpi = 0;
+
+            var tabela = new TabelaProdutosServicos(model, CriarEstilo()).Tabela;
+            int n = tabela.Colunas.Count;
+
+            CollectionAssert.AreEqual(new[] { "ICMS\t0,00%", "IPI\t0,00%" }, tabela.Linhas[0][n - 2].Split('\n'));
+            CollectionAssert.AreEqual(new[] { "ICMS\t0,00", "IPI\t0,00" }, tabela.Linhas[0][n - 1].Split('\n'));
+        }
+
+        [TestMethod]
+        public void TabelaProdutos_SemGrupoIcms_NaoImprimeIcmsNemCst()
+        {
+            // Item de serviço (ISSQN), sem o grupo do ICMS no XML: a NT 2026.010 (item 4.4) não autoriza imprimir
+            // informação inexistente no XML.
+            var xml = File.ReadAllText(Path.Combine(XmlDir, "v4_ReformaTributaria.xml"));
+            xml = System.Text.RegularExpressions.Regex.Replace(xml, "<ICMS>.*?</ICMS>", String.Empty, System.Text.RegularExpressions.RegexOptions.Singleline);
+            var model = DanfeViewModelCreator.CriarDeStringXml(xml);
+            var p = model.Produtos[0];
+            Assert.IsFalse(p.PossuiIcms);
+
+            var tabela = new TabelaProdutosServicos(model, CriarEstilo()).Tabela;
+            int n = tabela.Colunas.Count;
+
+            Assert.AreEqual("CFOP\t" + p.Cfop, tabela.Linhas[0][1]);
+            for (int i = n - 3; i < n; i++)
+                Assert.IsFalse(tabela.Linhas[0][i].Contains("ICMS"), tabela.Linhas[0][i]);
+        }
+
+        [TestMethod]
         public void Duplicatas_TresPorLinha_CamposLadoALado()
         {
             var model = Ler("v4_ReformaTributaria.xml");
@@ -171,6 +215,23 @@ namespace DanfeSharp.Next.Test
             Assert.AreEqual(4, bloco.MainVerticalStack.Drawables.Count);
 
             Gerar(model, "Duplicatas_7");
+        }
+
+        [TestMethod]
+        public void Duplicatas_OrdemDosCamposDoModelo()
+        {
+            // NT 2026.010: Fatura/Duplicata, Vencimento e Valor, nessa ordem; o grupo fat não entra no quadro.
+            var xml = File.ReadAllText(Path.Combine(XmlDir, "v4_ReformaTributaria.xml"));
+            xml = xml.Replace("<pag>", "<cobr><fat><nFat>123</nFat><vOrig>1720.00</vOrig><vDesc>0</vDesc><vLiq>1720.00</vLiq></fat>"
+                + "<dup><nDup>001</nDup><dVenc>2026-11-10</dVenc><vDup>1720.00</vDup></dup></cobr><pag>");
+            var model = DanfeViewModelCreator.CriarDeStringXml(xml);
+
+            var bloco = new BlocoDuplicataFatura(model, CriarEstilo());
+            Assert.AreEqual(2, bloco.MainVerticalStack.Drawables.Count, "Título e uma linha de duplicatas, sem linha da fatura.");
+
+            var linha = (DanfeSharp.Next.Elementos.LinhaCampos)bloco.MainVerticalStack.Drawables[1];
+            CollectionAssert.AreEqual(new[] { "Fatura/Duplicata", "Vencimento", "Valor" },
+                linha.Elementos.Cast<Campo>().Select(c => c.Cabecalho).ToArray());
         }
 
         [TestMethod]

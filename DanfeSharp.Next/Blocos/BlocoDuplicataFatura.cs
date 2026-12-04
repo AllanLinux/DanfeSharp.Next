@@ -51,6 +51,11 @@ namespace DanfeSharp.Next.Blocos
             const float larguraCampo = 100F / (DuplicatasPorLinhaNt * 3);
             var duplicatas = ViewModel.Duplicatas;
 
+            // NT 2026.010, item 4.4: o quadro é formado pelas tags cobr, dup, nDup, dVenc e vDup, na ordem do modelo
+            // (Fatura/Duplicata, Vencimento, Valor). O grupo fat não faz parte do quadro.
+            // Os três campos têm a mesma largura (no modelo a fatura é mais larga) para o valor caber com 10 pt, o
+            // mínimo do MOC 7.0, Anexo II, item 3.7.9.
+
             for (int i = 0; i < duplicatas.Count; i += DuplicatasPorLinhaNt)
             {
                 var grupo = duplicatas.Skip(i).Take(DuplicatasPorLinhaNt).ToList();

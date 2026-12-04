@@ -15,6 +15,8 @@ namespace DanfeSharp.Next.Elementos
         {
             CasasDecimais = casasDecimais;
             ConteudoNumerico = conteudoNumerico;
+            // Já formatado, para a altura necessária (AlturaNecessaria) ser calculada antes do desenho.
+            base.Conteudo = conteudoNumerico.HasValue ? conteudoNumerico.Value.ToString($"N{casasDecimais}", Formatador.Cultura) : null;
         }
 
         protected override void DesenharConteudo(Gfx gfx)

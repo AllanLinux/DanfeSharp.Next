@@ -9,7 +9,7 @@ namespace DanfeSharp.Next
     /// Define uma pilha vertical de elementos, de forma que todos eles fiquem com a mesma largura.
     /// </summary>
 	[AlturaFixa]
-    internal class VerticalStack : DrawableBase
+    internal class VerticalStack : DrawableBase, IAlturaNecessaria
     {
         public List<DrawableBase> Drawables { get; private set; }
 
@@ -53,6 +53,12 @@ namespace DanfeSharp.Next
         /// Soma das alturas de todos os elementos.
         /// </summary>
         public override float Height { get => Drawables.Sum(x => x.Height); set => throw new NotSupportedException(); }
+
+        /// <summary>
+        /// Soma das alturas na largura informada, considerando os elementos que precisam de mais linhas.
+        /// </summary>
+        public float AlturaNecessaria(float largura) =>
+            Drawables.Sum(d => d is IAlturaNecessaria a ? Math.Max(d is FlexibleLine ? 0 : d.Height, a.AlturaNecessaria(largura)) : d.Height);
 
         /// <summary>
         /// Somente é possível mudar a largura.

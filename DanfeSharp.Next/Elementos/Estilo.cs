@@ -23,6 +23,26 @@ namespace DanfeSharp.Next
         public Fonte FonteBlocoCabecalho { get; private set; }
         public Fonte FonteNumeroFolhas { get; private set; }
 
+        /// <summary>
+        /// Campos como nos modelos de referência da NT 2026.010: rótulo em cinza e conteúdo sem negrito, alinhado à
+        /// esquerda (exceto nos campos com <see cref="Campo.AlinhamentoFixo"/> ou <see cref="Campo.NegritoFixo"/>).
+        /// Número, série, folha e tipo de operação continuam em negrito: o modelo da NT os mostra sem negrito, mas o
+        /// MOC 7.0, Anexo II, item 3.7.4, exige negrito, e a NT não altera os padrões de fonte do MOC.
+        /// </summary>
+        public bool CamposModeloNt2026010 { get; set; }
+
+        /// <summary>
+        /// Tom de cinza (0 a 1) dos rótulos dos campos quando <see cref="CamposModeloNt2026010"/>: #797979, como nos
+        /// modelos.
+        /// </summary>
+        public const double CinzaRotuloCampo = 0x79 / 255.0;
+
+        /// <summary>
+        /// O conteúdo de campo que não cabe numa linha é quebrado em mais linhas, mantendo o tamanho da fonte, em vez
+        /// de ser reduzido ou cortado (DANFE: MOC 7.0 Anexo II, itens 3.1 e 3.7.9).
+        /// </summary>
+        public bool QuebrarConteudoCampos { get; set; }
+
         public Estilo(FamiliaFonte fontRegular, FamiliaFonte fontBold, FamiliaFonte fontItalic, float tamanhoFonteCampoCabecalho = 6, float tamanhoFonteConteudo = 10)
         {
             PaddingHorizontal = 0.75F;

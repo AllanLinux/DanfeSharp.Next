@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using DanfeSharp.Next.Graphics;
@@ -26,7 +27,52 @@ namespace DanfeSharp.Next
         {
             _Fonte = fonte ?? throw new ArgumentNullException(nameof(fonte));
             _Linhas = (texto ?? String.Empty).Split('\n');
-            Height = _Linhas.Length * fonte.AlturaLinha;
+        }
+
+        /// <summary>
+        /// Altura na largura atual: o par que não cabe numa linha ocupa mais linhas (rótulo em cima, valor embaixo),
+        /// mantendo o tamanho da fonte (MOC 7.0 Anexo II, itens 3.1 e 3.7.7).
+        /// </summary>
+        public override float Height
+        {
+            get => _Linhas.Sum(l => LinhasDaLinha(l)) * _Fonte.AlturaLinha;
+            set { }
+        }
+
+        private float LarguraPar(int pares) => (Width - _Fonte.MedirLarguraTexto(BarraImpressa) * (pares - 1)) / pares;
+
+        private int LinhasDaLinha(String linha)
+        {
+            var pares = linha.Split(new[] { SeparadorPares }, StringSplitOptions.None);
+            float largura = LarguraPar(pares.Length);
+            return pares.Max(p => Partes(p, largura).Count);
+        }
+
+        /// <summary>
+        /// Linhas de um par: uma só ("rótulo....valor") quando cabe; senão o rótulo e o valor, cada um quebrado na
+        /// largura. Nulo marca a linha do rótulo com pontos.
+        /// </summary>
+        private List<Tuple<String, String>> Partes(String par, float largura)
+        {
+            var r = new List<Tuple<String, String>>();
+            if (String.IsNullOrEmpty(par)) { r.Add(Tuple.Create<String, String>(null, null)); return r; }
+
+            int t = par.IndexOf(SeparadorRotulo);
+            String rotulo = t < 0 ? null : par.Substring(0, t);
+            String valor = t < 0 ? par : par.Substring(t + 1);
+
+            float wRotulo = rotulo == null ? 0 : _Fonte.MedirLarguraTexto(rotulo);
+            float wValor = _Fonte.MedirLarguraTexto(valor);
+            if (largura <= 0 || wRotulo + wValor + _Fonte.MedirLarguraTexto(".") <= largura)
+            {
+                r.Add(Tuple.Create(rotulo, valor));
+                return r;
+            }
+
+            if (!String.IsNullOrEmpty(rotulo))
+                foreach (var l in IdentificacaoEmitente.QuebrarLinha(rotulo, _Fonte, largura)) r.Add(Tuple.Create(l, (String)null));
+            foreach (var l in IdentificacaoEmitente.QuebrarLinha(valor, _Fonte, largura)) r.Add(Tuple.Create((String)null, l));
+            return r;
         }
 
         /// <summary>
@@ -56,8 +102,9 @@ namespace DanfeSharp.Next
             foreach (var linha in _Linhas)
             {
                 var pares = linha.Split(new[] { SeparadorPares }, StringSplitOptions.None);
-                float larguraPar = (Width - larguraSeparador * (pares.Length - 1)) / pares.Length;
+                float larguraPar = LarguraPar(pares.Length);
                 float x = X;
+                int linhas = 1;
 
                 for (int i = 0; i < pares.Length; i++)
                 {
@@ -69,35 +116,37 @@ namespace DanfeSharp.Next
                         x += larguraSeparador;
                     }
 
-                    DesenharPar(gfx, pares[i], new RectangleF(x, y, larguraPar, _Fonte.AlturaLinha), larguraPonto);
+                    var partes = Partes(pares[i], larguraPar);
+                    linhas = Math.Max(linhas, partes.Count);
+                    for (int k = 0; k < partes.Count; k++)
+                        DesenharPar(gfx, partes[k].Item1, partes[k].Item2, new RectangleF(x, y + k * _Fonte.AlturaLinha, larguraPar, _Fonte.AlturaLinha), larguraPonto, partes.Count == 1);
                     x += larguraPar;
                 }
 
-                y += _Fonte.AlturaLinha;
+                y += linhas * _Fonte.AlturaLinha;
             }
         }
 
-        private void DesenharPar(Gfx gfx, String par, RectangleF r, float larguraPonto)
+        private void DesenharPar(Gfx gfx, String rotulo, String valor, RectangleF r, float larguraPonto, bool comPontos)
         {
-            if (String.IsNullOrEmpty(par)) return;
-
-            int t = par.IndexOf(SeparadorRotulo);
-            if (t < 0)
+            if (!String.IsNullOrEmpty(rotulo))
             {
-                gfx.DrawString(par, r, _Fonte, AlinhamentoHorizontal.Direita);
-                return;
+                int pontos = 0;
+                if (comPontos && larguraPonto > 0)
+                {
+                    float livre = r.Width - _Fonte.MedirLarguraTexto(rotulo) - _Fonte.MedirLarguraTexto(valor ?? "");
+                    pontos = Math.Max(0, (int)(livre / larguraPonto) - 1);
+                }
+
+                // Como nos modelos da NT 2026.010: nome do tributo e pontos em cinza, valor em preto.
+                gfx.BeginLocalState();
+                gfx.SetFillColor(TextBlock.Cinza, TextBlock.Cinza, TextBlock.Cinza);
+                gfx.DrawString(rotulo + new String('.', pontos), r, _Fonte, AlinhamentoHorizontal.Esquerda);
+                gfx.EndLocalState();
             }
 
-            String rotulo = par.Substring(0, t);
-            String valor = par.Substring(t + 1);
-
-            float wRotulo = _Fonte.MedirLarguraTexto(rotulo);
-            float wValor = _Fonte.MedirLarguraTexto(valor);
-            float livre = r.Width - wRotulo - wValor;
-            int pontos = larguraPonto > 0 ? Math.Max(0, (int)(livre / larguraPonto) - 1) : 0;
-
-            gfx.DrawString(rotulo + new String('.', pontos), r, _Fonte, AlinhamentoHorizontal.Esquerda);
-            gfx.DrawString(valor, r, _Fonte, AlinhamentoHorizontal.Direita);
+            if (!String.IsNullOrEmpty(valor))
+                gfx.DrawString(valor, r, _Fonte, AlinhamentoHorizontal.Direita);
         }
     }
 }

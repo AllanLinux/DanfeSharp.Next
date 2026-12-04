@@ -48,6 +48,8 @@ namespace DanfeSharp.Next.Test
         {
             var model = FabricaFake.DanfeViewModel_1();
             model.Orientacao = Orientacao.Paisagem;
+            // No leiaute da NT 2026.010 os quadros deste modelo (10 duplicatas, ISSQN, transporte) não cabem em paisagem; ver Paisagem_LeiauteNt_QuadrosNaoCabem.
+            model.ExibirLeiauteReformaTributaria = false;
             model.ExibirIcmsInterestadual = false;
             DanfeSharp.Next.Danfe d = new DanfeSharp.Next.Danfe(model);
             d.Gerar();
@@ -59,6 +61,8 @@ namespace DanfeSharp.Next.Test
         {
             var model = FabricaFake.DanfeViewModel_1();
             model.Orientacao = Orientacao.Paisagem;
+            // No leiaute da NT 2026.010 os quadros deste modelo (10 duplicatas, ISSQN, transporte) não cabem em paisagem; ver Paisagem_LeiauteNt_QuadrosNaoCabem.
+            model.ExibirLeiauteReformaTributaria = false;
             model.QuantidadeCanhotos = 2;
             DanfeSharp.Next.Danfe d = new DanfeSharp.Next.Danfe(model);
             d.Gerar();
@@ -81,6 +85,8 @@ namespace DanfeSharp.Next.Test
         {
             var model = FabricaFake.DanfeViewModel_1();
             model.Orientacao = Orientacao.Paisagem;
+            // No leiaute da NT 2026.010 os quadros deste modelo (10 duplicatas, ISSQN, transporte) não cabem em paisagem; ver Paisagem_LeiauteNt_QuadrosNaoCabem.
+            model.ExibirLeiauteReformaTributaria = false;
             model.QuantidadeCanhotos = 0;
             DanfeSharp.Next.Danfe d = new DanfeSharp.Next.Danfe(model);
             d.Gerar();
@@ -146,10 +152,22 @@ namespace DanfeSharp.Next.Test
         }
 
         [TestMethod]
+        public void Paisagem_LeiauteNt_QuadrosNaoCabem()
+        {
+            var model = FabricaFake.DanfeViewModel_1();
+            model.Orientacao = Orientacao.Paisagem;
+            var d = new DanfeSharp.Next.Danfe(model);
+            var e = Assert.ThrowsException<InvalidOperationException>(() => d.Gerar());
+            StringAssert.Contains(e.Message, "A NF-e tem 10 duplicatas");
+        }
+
+        [TestMethod]
         public void Paisagem()
         {
             var model = FabricaFake.DanfeViewModel_1();
             model.Orientacao = Orientacao.Paisagem;
+            // No leiaute da NT 2026.010 os quadros deste modelo (10 duplicatas, ISSQN, transporte) não cabem em paisagem; ver Paisagem_LeiauteNt_QuadrosNaoCabem.
+            model.ExibirLeiauteReformaTributaria = false;
             DanfeSharp.Next.Danfe d = new DanfeSharp.Next.Danfe(model);
             d.Gerar();
             d.SalvarTestPdf();
@@ -172,6 +190,8 @@ namespace DanfeSharp.Next.Test
             var model = FabricaFake.DanfeViewModel_1();
             model.TipoAmbiente = 2;
             model.Orientacao = Orientacao.Paisagem;
+            // No leiaute da NT 2026.010 os quadros deste modelo (10 duplicatas, ISSQN, transporte) não cabem em paisagem; ver Paisagem_LeiauteNt_QuadrosNaoCabem.
+            model.ExibirLeiauteReformaTributaria = false;
             DanfeSharp.Next.Danfe d = new DanfeSharp.Next.Danfe(model);
             d.Gerar();
             d.SalvarTestPdf();

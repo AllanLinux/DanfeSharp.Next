@@ -45,7 +45,7 @@ namespace DanfeSharp.Next.Eventos
                 if (ViewModel.IsHomologacao)
                 {
                     var corpo = new RectangleF(area.X, area.Y + pilha.Height, area.Width, area.Height - pilha.Height);
-                    var ts = new TextStack(corpo) { AlinhamentoVertical = AlinhamentoVertical.Centro, AlinhamentoHorizontal = AlinhamentoHorizontal.Centro, LineHeightScale = 0.9F }
+                    var ts = new TextStack(corpo) { AlinhamentoVertical = AlinhamentoVertical.Centro, AlinhamentoHorizontal = AlinhamentoHorizontal.Centro, LineHeightScale = 1F }
                         .AddLine("SEM VALOR FISCAL", new Fonte(FonteRegular, 48))
                         .AddLine("AMBIENTE DE HOMOLOGAÇÃO", new Fonte(FonteRegular, 30));
 

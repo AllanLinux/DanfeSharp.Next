@@ -47,13 +47,26 @@ namespace DanfeSharp.Next.CTe
         /// </summary>
         public String Titulo { get; set; }
 
+        /// <summary>
+        /// Título centralizado numa faixa cinza com borda, como o "QR CODE" dos modelos da NT 2026.010.
+        /// </summary>
+        public bool TituloEmFaixa { get; set; }
+
         public override void Draw(Gfx gfx)
         {
             base.Draw(gfx);
 
             var area = BoundingBox;
 
-            if (!String.IsNullOrEmpty(Titulo))
+            if (!String.IsNullOrEmpty(Titulo) && TituloEmFaixa)
+            {
+                var faixa = new CabecalhoBloco(Estilo, Titulo) { Emoldurado = true, Centralizado = true };
+                faixa.SetPosition(X, Y);
+                faixa.Width = Width;
+                faixa.Draw(gfx);
+                area = area.CutTop(faixa.Height);
+            }
+            else if (!String.IsNullOrEmpty(Titulo))
             {
                 var fonte = Estilo.CriarFonteNegrito(7);
                 gfx.DrawString(Titulo, area.InflatedRetangle(0.5F), fonte, AlinhamentoHorizontal.Centro);

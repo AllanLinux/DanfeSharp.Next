@@ -165,16 +165,18 @@ namespace DanfeSharp.Next.Blocos
 
             // Os modelos de referência da NT 2026.010 não têm a coluna do código do produto: ele vai junto do NCM e
             // do cClassTrib, na última linha da descrição, o que deixa mais largura para a descrição.
+            Tabela.CabecalhoDestacado = true;
+            // Larguras e cabeçalhos medidos no modelo vertical da NT 2026.010; a descrição fica com o restante (~21%).
             Tabela
             .ComColuna(0, ae, "DESCRIÇÃO DO PRODUTO / SERVIÇO")
-            .ComColuna(6.5F, ae, "CST /", "CFOP")
-            .ComColuna(5.5F, ad, "QTD /", "UN")
-            .ComColuna(5.5F, ad, "VLR", "UNIT")
-            .ComColuna(6F, ad, "VLR", "TOTAL")
-            // Nome do tributo à esquerda e valor à direita, ligados por pontos, como nos modelos da NT 2026.010.
-            .ComColunaRotuloValor(11F, "BASES DE", "CÁLCULO")
-            .ComColunaRotuloValor(17F, "ALÍQUOTAS")
-            .ComColunaRotuloValor(19F, "VALOR DOS", "TRIBUTOS");
+            // Rótulo à esquerda e valor à direita, ligados por pontos, como no "CST.....000" dos modelos.
+            .ComColunaRotuloValor(6.1F, "CST /", "CFOP")
+            .ComColuna(7.6F, ad, "QTD / UN")
+            .ComColuna(8.7F, ad, "VLR UNIT")
+            .ComColuna(8.8F, ad, "VLR TOTAL")
+            .ComColunaRotuloValor(13.8F, "BASES DE CÁLCULO")
+            .ComColunaRotuloValor(13.8F, "ALÍQUOTAS")
+            .ComColunaRotuloValor(19.9F, "VALOR DOS TRIBUTOS");
 
             Tabela.AjustarLarguraColunas();
 
@@ -185,31 +187,40 @@ namespace DanfeSharp.Next.Blocos
                 if (!String.IsNullOrWhiteSpace(p.Ncm)) classificacao.Append("NCM ").Append(p.Ncm);
                 if (!String.IsNullOrWhiteSpace(p.ClassificacaoTributaria)) classificacao.Append(" cClassTrib ").Append(p.ClassificacaoTributaria);
 
-                // A linha do código, NCM e cClassTrib fica alinhada à direita, no pé da descrição, como nos modelos.
-                var descricao = p.DescricaoCompleta;
-                if (classificacao.Length > 0) descricao += "\n" + TextBlock.MarcadorAlinharDireita + classificacao.ToString().Trim();
+                // Como nos modelos da NT 2026.010: as informações adicionais do item em cinza e a linha do código, NCM e
+                // cClassTrib em cinza, alinhada à direita, no pé da descrição.
+                var cinza = TextBlock.MarcadorCinza.ToString();
+                var descricao = p.Descricao;
+                if (!String.IsNullOrWhiteSpace(p.InformacoesAdicionais))
+                    descricao += "\n" + String.Join("\n", p.InformacoesAdicionais.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None).Select(l => cinza + l));
+                if (classificacao.Length > 0) descricao += "\n" + cinza + TextBlock.MarcadorAlinharDireita + classificacao.ToString().Trim();
+
+                bool icms = p.PossuiIcms;
 
                 var linha = new List<String>
                 {
                     descricao,
-                    // Origem e CST juntos, como no "CST.....000" dos modelos da NT 2026.010.
-                    $"{rotuloCst} {p.OCst?.Replace(" ", "")}\nCFOP {p.Cfop}",
-                    $"{p.Quantidade.Formatar()}\n{p.Unidade}",
+                    // Origem e CST juntos, como no "CST.....000" dos modelos da NT 2026.010. Sem o grupo do ICMS no
+                    // XML não há CST/CSOSN, e a linha não é impressa (item 4.4).
+                    LinhasTributos(
+                        new[] { String.IsNullOrWhiteSpace(p.OCst) ? null : $"{rotuloCst}{CelulaRotuloValor.SeparadorRotulo}{p.OCst.Replace(" ", "")}" },
+                        new[] { $"CFOP{CelulaRotuloValor.SeparadorRotulo}{p.Cfop}" }),
+                    $"{p.Quantidade.Formatar()}\n{cinza}{p.Unidade}",
                     p.ValorUnitario.Formatar(),
                     p.ValorTotal.Formatar(),
                     LinhasTributos(
-                        new[] { Tributo("ICMS", p.BaseIcms) },
+                        new[] { Tributo("ICMS", icms ? p.BaseIcms : (double?)null) },
                         new[] { Tributo("IBS / CBS", p.BaseIbsCbs) },
                         new[] { Tributo("IS", p.BaseIs) },
                         new[] { Tributo("IPI", p.BaseIpi) }),
-                    LinhasTributos(
-                        new[] { Tributo("ICMS", p.AliquotaIcms, "%"), Tributo("CBS", p.AliquotaCbs, "%") },
-                        new[] { Tributo("IBS UF", p.AliquotaIbsUf, "%"), Tributo("IPI", p.AliquotaIpi, "%") },
-                        new[] { Tributo("IBS MUN", p.AliquotaIbsMunicipio, "%"), Tributo("IS", p.AliquotaIs, "%") }),
-                    LinhasTributos(
-                        new[] { Tributo("ICMS", p.ValorIcms), Tributo("CBS", p.ValorCbs) },
-                        new[] { Tributo("IBS UF", p.ValorIbsUf), Tributo("IPI", p.ValorIpi) },
-                        new[] { Tributo("IBS MUN", p.ValorIbsMunicipio), Tributo("IS", p.ValorIs) })
+                    GradeTributos(
+                        Tributo("ICMS", icms ? p.AliquotaIcms : (double?)null, "%"), Tributo("CBS", p.AliquotaCbs, "%"),
+                        Tributo("IBS UF", p.AliquotaIbsUf, "%"), Tributo("IPI", p.AliquotaIpi, "%"),
+                        Tributo("IBS MUN", p.AliquotaIbsMunicipio, "%"), Tributo("IS", p.AliquotaIs, "%")),
+                    GradeTributos(
+                        Tributo("ICMS", icms ? p.ValorIcms : (double?)null), Tributo("CBS", p.ValorCbs),
+                        Tributo("IBS UF", p.ValorIbsUf), Tributo("IPI", p.ValorIpi),
+                        Tributo("IBS MUN", p.ValorIbsMunicipio), Tributo("IS", p.ValorIs))
                 };
 
                 Tabela.AdicionarLinha(linha);
@@ -219,6 +230,19 @@ namespace DanfeSharp.Next.Blocos
         private static String Tributo(String nome, double? valor, String sufixo = null)
         {
             return valor.HasValue ? $"{nome}{CelulaRotuloValor.SeparadorRotulo}{valor.Formatar()}{sufixo}" : null;
+        }
+
+        /// <summary>
+        /// Grade de alíquotas ou valores dos modelos da NT 2026.010: ICMS | CBS, IBS UF | IPI e IBS MUN | IS.
+        /// Sem IBS, CBS e IS no item, a segunda coluna da grade ficaria só com o IPI, deslocado em relação ao ICMS;
+        /// nesse caso os dois ficam um abaixo do outro, alinhados como na coluna das bases de cálculo.
+        /// </summary>
+        private static String GradeTributos(String icms, String cbs, String ibsUf, String ipi, String ibsMun, String @is)
+        {
+            if (cbs == null && ibsUf == null && ibsMun == null && @is == null)
+                return LinhasTributos(new[] { icms }, new[] { ipi });
+
+            return LinhasTributos(new[] { icms, cbs }, new[] { ibsUf, ipi }, new[] { ibsMun, @is });
         }
 
         /// <summary>

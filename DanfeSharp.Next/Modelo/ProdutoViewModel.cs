@@ -72,6 +72,13 @@ namespace DanfeSharp.Next.Modelo
         public double BaseIcms { get; set; }
 
         /// <summary>
+        /// Indica se o item tem o grupo do ICMS no XML. Sem ele (item de serviço com ISSQN, por exemplo), o leiaute da
+        /// NT 2026.010 não imprime base, alíquota e valor do ICMS do item, pois a NT (item 4.4) não autoriza imprimir
+        /// informação inexistente no XML.
+        /// </summary>
+        public bool PossuiIcms { get; set; } = true;
+
+        /// <summary>
         /// <para>Valor do ICMS</para>
         /// <para>Tag vICMS</para>
         /// </summary>

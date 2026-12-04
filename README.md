@@ -230,6 +230,48 @@ ser trocada em `modelo.Orientacao`.
 O modelo também pode ser montado sem XML, preenchendo `DanfeViewModel`, `EmpresaViewModel`, `ProdutoViewModel` e as
 demais classes do namespace `DanfeSharp.Next.Modelo`.
 
+#### Quantidade de duplicatas e orientação paisagem
+
+O quadro Fatura/Duplicatas só aparece na primeira folha (MOC 7.0, Anexo II, item 3.5) e precisa trazer todas as
+duplicatas (item 3.3.2). Por isso a primeira folha comporta um número limitado delas. No leiaute da NT 2026.010 em
+paisagem a folha é apertada: até no modelo horizontal da própria NT, com uma linha de duplicatas, ISSQN e
+transportador, sobra espaço para cerca de 2 itens na tabela de produtos.
+
+Capacidade aproximada numa nota comum (destinatário, totais, transportador e dados adicionais de uma linha). Ela
+diminui com mais quadros (ISSQN, local de entrega ou retirada), com dois canhotos e com campos longos:
+
+| Leiaute | Retrato | Paisagem |
+|---|---|---|
+| NT 2026.010 | 48 | 21 |
+| Anterior | 84 | 49 |
+
+Quando os quadros não cabem na primeira folha, `Gerar()` lança `InvalidOperationException` com a quantidade de
+duplicatas que cabe naquela nota, em vez de gerar quadros sobrepostos. A orientação vem do `tpImp` do XML e a
+biblioteca não a troca sozinha; quem chama pode tratar o erro e gerar de novo em retrato:
+
+```csharp
+try
+{
+    using (var danfe = new Danfe(modelo))
+    {
+        danfe.Gerar();
+        danfe.Salvar("danfe.pdf");
+    }
+}
+catch (InvalidOperationException) when (modelo.Orientacao == Orientacao.Paisagem)
+{
+    modelo.Orientacao = Orientacao.Retrato;
+
+    using (var danfe = new Danfe(modelo))
+    {
+        danfe.Gerar();
+        danfe.Salvar("danfe.pdf");
+    }
+}
+```
+
+Quando os quadros cabem mas não sobra altura para a tabela de produtos, a tabela começa na folha 2.
+
 ### DANFE NFC-e
 
 ```csharp
@@ -368,6 +410,9 @@ app.MapPost("/danfe", (HttpRequest request) =>
 - XML que não é da NFS-e Nacional passado ao `DanfseViewModelCreator` (por exemplo, só a DPS ou um XML de padrão
   municipal): `XmlException`.
 - Forma de emissão não suportada pelo DANFE: `NotSupportedException`.
+- Quadros do DANFE que não cabem na primeira folha (por exemplo, muitas duplicatas em paisagem):
+  `InvalidOperationException` em `Gerar()`, com a quantidade de duplicatas que cabe. Ver
+  [Quantidade de duplicatas e orientação paisagem](#quantidade-de-duplicatas-e-orientação-paisagem).
 
 ## Compilar a partir do código
 

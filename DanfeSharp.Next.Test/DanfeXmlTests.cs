@@ -1,4 +1,5 @@
-﻿using DanfeSharp.Next.Modelo;
+﻿using DanfeSharp.Next.Graphics;
+using DanfeSharp.Next.Modelo;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Collections.Generic;
@@ -222,6 +223,86 @@ namespace DanfeSharp.Next.Test
                 danfe.Gerar();
                 danfe.Salvar(Path.Combine(OutputDirectory, "v4_ComLocalEntrega_LeiauteAnterior.pdf"));
             }
+        }
+
+        private String XmlSemProtocolo()
+        {
+            var xml = File.ReadAllText(Path.Combine(InputXmlDirectoryPrefix, "v4.00/v4_ComDesconto.xml"));
+            var inicio = xml.IndexOf("<protNFe", StringComparison.Ordinal);
+            var fim = xml.IndexOf("</protNFe>", StringComparison.Ordinal) + "</protNFe>".Length;
+            return xml.Remove(inicio, fim - inicio);
+        }
+
+        [TestMethod]
+        public void SemProtocolo_ErroClaroEmVezDeNullReference()
+        {
+            // MOC 7.0 Anexo II, item 3.9.1: na emissão normal o DANFE só é impresso após a autorização de uso.
+            var e = Assert.ThrowsException<ArgumentException>(() => DanfeViewModelCreator.CriarDeStringXml(XmlSemProtocolo()));
+            StringAssert.Contains(e.Message, "protNFe");
+        }
+
+        [TestMethod]
+        public void SemNamespaceDaNFe_ErroClaroEmVezDeNullReference()
+        {
+            var xml = "<nfeProc xmlns=\"http://www.portalfiscal.inf.br/nfe\" versao=\"4.00\"><NFe xmlns=\"\"><infNFe Id=\"NFe1\" versao=\"4.00\" /></NFe></nfeProc>";
+            var e = Assert.ThrowsException<ArgumentException>(() => DanfeViewModelCreator.CriarDeStringXml(xml));
+            StringAssert.Contains(e.Message, "infNFe");
+        }
+
+        [TestMethod]
+        public void IdSemPrefixoNFe_ChaveInteira()
+        {
+            // Antes a leitura cortava 3 caracteres do Id mesmo sem o prefixo "NFe", gerando uma chave errada.
+            const string chave = "52261011222333000181550010000011161480416747";
+            var xml = File.ReadAllText(Path.Combine(InputXmlDirectoryPrefix, "v4.00/v4_ComDesconto.xml")).Replace("Id=\"NFe" + chave + "\"", "Id=\"" + chave + "\"");
+            Assert.AreEqual(chave, DanfeViewModelCreator.CriarDeStringXml(xml).ChaveAcesso);
+        }
+
+        [TestMethod]
+        public void IdInvalido_ErroClaro()
+        {
+            const string chave = "52261011222333000181550010000011161480416747";
+            var xml = File.ReadAllText(Path.Combine(InputXmlDirectoryPrefix, "v4.00/v4_ComDesconto.xml")).Replace("Id=\"NFe" + chave + "\"", "Id=\"\"");
+            var e = Assert.ThrowsException<ArgumentException>(() => DanfeViewModelCreator.CriarDeStringXml(xml));
+            StringAssert.Contains(e.Message, "Id");
+        }
+
+        [TestMethod]
+        public void IdentificacaoEmitente_NomeLongoQuebraSemReduzirFonte()
+        {
+            // MOC 7.0 Anexo II, item 3.7.6: razão social com no mínimo 12 pt; a linha longa quebra em vez de encolher.
+            var estilo = new Estilo(FamiliaFonte.TimesRegular(), FamiliaFonte.TimesNegrito(), FamiliaFonte.TimesItalico());
+            var fonte = estilo.CriarFonteNegrito(12);
+            const float largura = 70F;
+
+            var linhas = IdentificacaoEmitente.QuebrarLinha("GARRA IND. MOV. E ACES. EM METAL EIRELI - ME", fonte, largura);
+
+            Assert.IsTrue(linhas.Count > 1);
+            Assert.AreEqual("GARRA IND. MOV. E ACES. EM METAL EIRELI - ME", String.Join(" ", linhas));
+            Assert.IsTrue(linhas.All(l => fonte.MedirLarguraTexto(l) <= largura));
+        }
+
+        [TestMethod]
+        public void IdentificacaoEmitente_TextoQueNaoCabe_ReduzComQuebraSemSobrepor()
+        {
+            // Campos no tamanho máximo: antes, as linhas iam para o TextStack sem quebra, saíam do quadro e se sobrepunham.
+            var estilo = new Estilo(FamiliaFonte.TimesRegular(), FamiliaFonte.TimesNegrito(), FamiliaFonte.TimesItalico());
+            var x = new string('X', 20);
+            var linhas = new[]
+            {
+                Tuple.Create($"RAZAO SOCIAL {x} {x} {x}", estilo.CriarFonteNegrito(12)),
+                Tuple.Create($"RUA {x} {x}, 999 {x} {x} - BAIRRO {x}", estilo.CriarFonteNegrito(8)),
+                Tuple.Create($"MUNICIPIO {x} {x} - SC Fone: 47999999999", estilo.CriarFonteNegrito(8)),
+                Tuple.Create("CEP: 89801-000", estilo.CriarFonteNegrito(8))
+            };
+            const float largura = 70F, altura = 22F;
+
+            var ajustadas = IdentificacaoEmitente.AjustarLinhas(linhas, largura, altura);
+
+            Assert.IsTrue(ajustadas.Sum(l => l.Item2.AlturaLinha) <= altura, "Cabe na altura do quadro.");
+            Assert.IsTrue(ajustadas.All(l => l.Item2.MedirLarguraTexto(l.Item1) <= largura), "Cada linha cabe na largura.");
+            Assert.AreEqual(1.5F, ajustadas[0].Item2.Tamanho / ajustadas.Last().Item2.Tamanho, 0.01F, "Mantém a proporção 12:8.");
+            Assert.AreEqual(String.Join(" ", linhas.Select(l => l.Item1)), String.Join(" ", ajustadas.Select(l => l.Item1)));
         }
     }
 }

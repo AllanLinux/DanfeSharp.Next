@@ -92,7 +92,7 @@ namespace DanfeSharp.Next
             // Quando os quadros ocupam a folha quase toda e não sobra corpo para a tabela, a marca d'água vai no centro da folha.
             var area = RetanguloCorpo.Height >= 20F ? RetanguloCorpo : Retangulo;
 
-            TextStack ts = new TextStack(area) { AlinhamentoVertical = AlinhamentoVertical.Centro, AlinhamentoHorizontal = AlinhamentoHorizontal.Centro, LineHeightScale = 0.9F }
+            TextStack ts = new TextStack(area) { AlinhamentoVertical = AlinhamentoVertical.Centro, AlinhamentoHorizontal = AlinhamentoHorizontal.Centro, LineHeightScale = 1F }
                         .AddLine("SEM VALOR FISCAL", Danfe.EstiloPadrao.CriarFonteRegular(48))
                         .AddLine("AMBIENTE DE HOMOLOGAÇÃO", Danfe.EstiloPadrao.CriarFonteRegular(30));
 
@@ -106,21 +106,34 @@ namespace DanfeSharp.Next
         {
             if (isPrimeirapagina && Danfe.ViewModel.QuantidadeCanhotos > 0) DesenharCanhoto();
 
-            var blocos = isPrimeirapagina ? Danfe._Blocos : Danfe._Blocos.Where(x => x.VisivelSomentePrimeiraPagina == false);
+            var blocos = (isPrimeirapagina ? Danfe._Blocos : Danfe._Blocos.Where(x => x.VisivelSomentePrimeiraPagina == false)).ToList();
+
+            // Nos modelos da NT 2026.010 cada quadro tem a própria borda, separado dos vizinhos por um espaço.
+            float espaco = Danfe.ViewModel.UsarLeiauteReformaTributaria ? Constantes.EspacoEntreQuadros : 0F;
+
+            foreach (var bloco in blocos)
+                bloco.Width = RetanguloDesenhavel.Width;
+
+            // MOC 7.0 Anexo II, item 3.1.8: as informações complementares que não cabem, deixando o espaço mínimo da
+            // tabela de produtos, continuam na folha seguinte (item 3.5).
+            var dadosAdicionais = blocos.OfType<BlocoDadosAdicionais>().FirstOrDefault();
+            if (dadosAdicionais != null)
+            {
+                float outros = blocos.Where(b => b != dadosAdicionais).Sum(b => b.Height + espaco);
+                dadosAdicionais.LimitarAltura(RetanguloDesenhavel.Height - outros - espaco - Danfe.AlturaMinimaTabela);
+            }
 
             foreach (var bloco in blocos)
             {
-                bloco.Width = RetanguloDesenhavel.Width;
-
                 if (bloco.Posicao == PosicaoBloco.Topo)
                 {
                     bloco.SetPosition(RetanguloDesenhavel.Location);
-                    RetanguloDesenhavel = RetanguloDesenhavel.CutTop(bloco.Height);
+                    RetanguloDesenhavel = RetanguloDesenhavel.CutTop(bloco.Height + espaco);
                 }
                 else
                 {
                     bloco.SetPosition(RetanguloDesenhavel.X, RetanguloDesenhavel.Bottom - bloco.Height);
-                    RetanguloDesenhavel = RetanguloDesenhavel.CutBottom(bloco.Height);
+                    RetanguloDesenhavel = RetanguloDesenhavel.CutBottom(bloco.Height + espaco);
                 }
 
                 bloco.Draw(Gfx);
