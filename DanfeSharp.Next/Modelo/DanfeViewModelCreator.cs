@@ -541,6 +541,17 @@ namespace DanfeSharp.Next.Modelo
                 transportadoraModel.Numeracao = vol.nVol;
                 transportadoraModel.PesoBruto = vol.pesoB;
                 transportadoraModel.PesoLiquido = vol.pesoL;
+
+                // Os demais grupos vol, cada um como está no XML.
+                transportadoraModel.VolumesAdicionais = transp.vol.Skip(1).Select(v => new VolumeViewModel
+                {
+                    QuantidadeVolumes = v.qVol,
+                    Especie = v.esp,
+                    Marca = v.marca,
+                    Numeracao = v.nVol,
+                    PesoBruto = v.pesoB,
+                    PesoLiquido = v.pesoL
+                }).ToList();
             }
 
 

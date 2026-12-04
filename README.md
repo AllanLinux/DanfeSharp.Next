@@ -413,6 +413,8 @@ app.MapPost("/danfe", (HttpRequest request) =>
 - Quadros do DANFE que não cabem na primeira folha (por exemplo, muitas duplicatas em paisagem):
   `InvalidOperationException` em `Gerar()`, com a quantidade de duplicatas que cabe. Ver
   [Quantidade de duplicatas e orientação paisagem](#quantidade-de-duplicatas-e-orientação-paisagem).
+- Quadros do DACTE que não cabem na primeira folha (campos de identificação e participantes muito longos):
+  `InvalidOperationException` em `Gerar()`, em vez de gerar quadros sobrepostos.
 
 ## Compilar a partir do código
 

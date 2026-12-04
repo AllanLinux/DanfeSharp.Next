@@ -1,4 +1,5 @@
 ﻿using DanfeSharp.Next.Modelo;
+using System;
 
 namespace DanfeSharp.Next.Blocos
 {
@@ -33,36 +34,59 @@ namespace DanfeSharp.Next.Blocos
                 .ComCampo(Strings.InscricaoEstadual, transportadora.Ie, AlinhamentoHorizontal.Centro)
                 .ComLarguras(0, LarguraCampoPlacaVeiculo + LarguraCampoCodigoAntt, LarguraCampoUf, LarguraCampoCnpj);
 
+            AdicionarLinhaVolumes(new VolumeViewModel
+            {
+                QuantidadeVolumes = transportadora.QuantidadeVolumes,
+                Especie = transportadora.Especie,
+                Marca = transportadora.Marca,
+                Numeracao = transportadora.Numeracao,
+                PesoBruto = transportadora.PesoBruto,
+                PesoLiquido = transportadora.PesoLiquido
+            }, rtc, true);
+
+            // Demais grupos vol, um por linha, só com os valores sob os rótulos da primeira linha. Cada grupo é
+            // impresso como está no XML, sem somar nem resumir (NT 2026.010, item 4.4). Os que passam do limite vão
+            // para as informações complementares (DanfeViewModel.TextoAdicional).
+            foreach (var volume in transportadora.VolumesAdicionaisNoQuadro)
+                AdicionarLinhaVolumes(volume, rtc, false);
+        }
+
+        private void AdicionarLinhaVolumes(VolumeViewModel v, bool rtc, bool comRotulos)
+        {
             var l = (float)(LarguraCampoCodigoAntt + LarguraCampoPlacaVeiculo + LarguraCampoUf + LarguraCampoCnpj) / 3F;
 
-            var linhaVolumes = AdicionarLinhaCampos();
+            var linha = AdicionarLinhaCampos();
+            String Rotulo(String r) => comRotulos ? r : null;
+
+            if (!comRotulos)
+                linha.Height = Constantes.CampoAltura - Estilo.FonteCampoCabecalho.AlturaLinha;
 
             if (rtc)
             {
                 // A quantidade de volumes (qVol) é inteira; os pesos levam a unidade, como nos modelos.
-                linhaVolumes
-                    .ComCampoNumerico(Strings.Quantidade, transportadora.QuantidadeVolumes, 0)
-                    .ComCampo("Espécie", transportadora.Especie)
-                    .ComCampo("Marca", transportadora.Marca)
-                    .ComCampo("Numeração", transportadora.Numeracao)
-                    .ComCampo("Peso Bruto", Peso(transportadora.PesoBruto), AlinhamentoHorizontal.Direita)
-                    .ComCampo("Peso Líquido", Peso(transportadora.PesoLiquido), AlinhamentoHorizontal.Direita);
+                linha
+                    .ComCampoNumerico(Rotulo(Strings.Quantidade), v.QuantidadeVolumes, 0)
+                    .ComCampo(Rotulo("Espécie"), v.Especie)
+                    .ComCampo(Rotulo("Marca"), v.Marca)
+                    .ComCampo(Rotulo("Numeração"), v.Numeracao)
+                    .ComCampo(Rotulo("Peso Bruto"), Peso(v.PesoBruto), AlinhamentoHorizontal.Direita)
+                    .ComCampo(Rotulo("Peso Líquido"), Peso(v.PesoLiquido), AlinhamentoHorizontal.Direita);
             }
             else
             {
-                linhaVolumes
-                    .ComCampoNumerico(Strings.Quantidade, transportadora.QuantidadeVolumes, 3)
-                    .ComCampo("Espécie", transportadora.Especie)
-                    .ComCampo("Marca", transportadora.Marca)
-                    .ComCampo("Numeração", transportadora.Numeracao)
-                    .ComCampoNumerico("Peso Bruto", transportadora.PesoBruto, 3)
-                    .ComCampoNumerico("Peso Líquido", transportadora.PesoLiquido, 3);
+                linha
+                    .ComCampoNumerico(Rotulo(Strings.Quantidade), v.QuantidadeVolumes, 3)
+                    .ComCampo(Rotulo("Espécie"), v.Especie)
+                    .ComCampo(Rotulo("Marca"), v.Marca)
+                    .ComCampo(Rotulo("Numeração"), v.Numeracao)
+                    .ComCampoNumerico(Rotulo("Peso Bruto"), v.PesoBruto, 3)
+                    .ComCampoNumerico(Rotulo("Peso Líquido"), v.PesoLiquido, 3);
             }
 
-            linhaVolumes.ComLarguras(20F / 200F * 100, 0, 0, l, l, l);
+            linha.ComLarguras(20F / 200F * 100, 0, 0, l, l, l);
         }
 
-        private static string Peso(double? kg) => kg.HasValue ? kg.Formatar("N3") + " kg" : null;
+        internal static string Peso(double? kg) => kg.HasValue ? kg.Formatar("N3") + " kg" : null;
 
         public override PosicaoBloco Posicao => PosicaoBloco.Topo;
         public override string Cabecalho => "Transportador / Volumes Transportados";

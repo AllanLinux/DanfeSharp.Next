@@ -143,5 +143,21 @@ namespace DanfeSharp.Next.Test
                 dacte.Salvar(Path.Combine("Output", "CTe", "cte_obs_maximo.pdf"));
             }
         }
+
+        [TestMethod]
+        public void Dacte_QuadrosQueNaoCabem_ErroEmVezDeSobrepor()
+        {
+            // Todos os nomes, logradouros, complementos e bairros no tamanho máximo do schema, com a letra mais larga:
+            // o topo e o rodapé passam da altura da folha. Antes o rodapé era desenhado por cima do topo.
+            var xml = File.ReadAllText(Path.Combine("Xml", "CTe", "cte_rodoviario.xml"));
+            foreach (var tag in new[] { "xNome", "xFant", "xLgr", "xCpl", "xBairro", "nro", "xMun" })
+                xml = System.Text.RegularExpressions.Regex.Replace(xml, $"<{tag}>[^<]*</{tag}>", $"<{tag}>{Largo}</{tag}>");
+
+            using (var dacte = new Dacte(DacteViewModelCreator.CriarDeStringXml(xml)))
+            {
+                var e = Assert.ThrowsException<InvalidOperationException>(() => dacte.Gerar());
+                StringAssert.Contains(e.Message, "Os quadros do DACTE não cabem na primeira folha");
+            }
+        }
     }
 }

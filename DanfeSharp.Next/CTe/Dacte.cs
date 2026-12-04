@@ -75,6 +75,12 @@ namespace DanfeSharp.Next.CTe
                         if (falta > 0) observacoes.LimitarAltura(observacoes.Height - falta);
                         observacoesRestantes = observacoes.LinhasExcedentes.ToList();
 
+                        // Mesmo com as observações reduzidas a uma linha, o topo e o rodapé não cabem na folha e ficariam
+                        // sobrepostos. Os quadros do rodapé não vão para as folhas adicionais (item 2.11 do manual).
+                        if (rodape.Height > corpo.Height)
+                            throw new InvalidOperationException("Os quadros do DACTE não cabem na primeira folha: a identificação e os dados do " +
+                                "conhecimento ocupam a folha inteira, sem espaço para os quadros de valores, impostos e observações.");
+
                         rodape.SetPosition(area.X, area.Bottom - rodape.Height);
                         rodape.Draw(gfx);
                         corpo = corpo.CutBottom(rodape.Height);

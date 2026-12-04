@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace DanfeSharp.Next.Modelo
 {
@@ -76,6 +77,31 @@ namespace DanfeSharp.Next.Modelo
         public Double? PesoBruto { get; set; }
 
         /// <summary>
+        /// Quantidade de grupos de volumes (o primeiro e os adicionais) mostrados em linhas no quadro do transportador.
+        /// Os demais vão para as informações complementares, para o quadro não crescer sem limite.
+        /// </summary>
+        public const int LinhasVolumesNoQuadro = 5;
+
+        /// <summary>
+        /// Grupos de volumes (tag vol) depois do primeiro, que fica em <see cref="QuantidadeVolumes"/>,
+        /// <see cref="Especie"/>, <see cref="Marca"/>, <see cref="Numeracao"/>, <see cref="PesoBruto"/> e
+        /// <see cref="PesoLiquido"/>. Cada um é impresso como está no XML, sem somar nem resumir (NT 2026.010, item 4.4).
+        /// </summary>
+        public List<VolumeViewModel> VolumesAdicionais { get; set; } = new List<VolumeViewModel>();
+
+        /// <summary>
+        /// Volumes adicionais mostrados em linhas no quadro do transportador.
+        /// </summary>
+        public IEnumerable<VolumeViewModel> VolumesAdicionaisNoQuadro =>
+            (VolumesAdicionais ?? new List<VolumeViewModel>()).Take(LinhasVolumesNoQuadro - 1);
+
+        /// <summary>
+        /// Volumes que não cabem no quadro do transportador e vão para as informações complementares.
+        /// </summary>
+        public IEnumerable<VolumeViewModel> VolumesNasInformacoesComplementares =>
+            (VolumesAdicionais ?? new List<VolumeViewModel>()).Skip(LinhasVolumesNoQuadro - 1);
+
+        /// <summary>
         /// Verdadeiro quando há dados de transporte ou volumes a apresentar. Com frete 9 (sem ocorrência de transporte)
         /// e nenhum outro dado, é falso (NT 2026.010 item 4.4).
         /// </summary>
@@ -88,7 +114,8 @@ namespace DanfeSharp.Next.Modelo
                 return ModalidadeFrete != 9
                     || Texto(RazaoSocial) || Texto(CnpjCpf) || Texto(Ie) || Texto(EnderecoLogadrouro) || Texto(Municipio)
                     || Texto(CodigoAntt) || Texto(Placa) || Texto(Especie) || Texto(Marca) || Texto(Numeracao)
-                    || QuantidadeVolumes > 0 || PesoBruto > 0 || PesoLiquido > 0;
+                    || QuantidadeVolumes > 0 || PesoBruto > 0 || PesoLiquido > 0
+                    || (VolumesAdicionais != null && VolumesAdicionais.Any(v => v.PossuiDados));
             }
         }
 

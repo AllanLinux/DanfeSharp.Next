@@ -1,6 +1,7 @@
 ﻿using DanfeSharp.Next.Esquemas.NFe;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -401,6 +402,21 @@ namespace DanfeSharp.Next.Modelo
             return sb.ToString();
         }
 
+        /// <summary>
+        /// Um grupo de volumes em texto, com os rótulos do quadro do transportador e só os campos informados.
+        /// </summary>
+        private static String TextoVolume(VolumeViewModel v)
+        {
+            var partes = new List<String>();
+            if (v.QuantidadeVolumes.HasValue) partes.Add("Quantidade " + v.QuantidadeVolumes.Formatar("0.###"));
+            if (!String.IsNullOrWhiteSpace(v.Especie)) partes.Add("Espécie " + v.Especie);
+            if (!String.IsNullOrWhiteSpace(v.Marca)) partes.Add("Marca " + v.Marca);
+            if (!String.IsNullOrWhiteSpace(v.Numeracao)) partes.Add("Numeração " + v.Numeracao);
+            if (v.PesoBruto.HasValue) partes.Add("Peso Bruto " + v.PesoBruto.Formatar("N3") + " kg");
+            if (v.PesoLiquido.HasValue) partes.Add("Peso Líquido " + v.PesoLiquido.Formatar("N3") + " kg");
+            return String.Join(", ", partes);
+        }
+
         public virtual String TextoAdicional()
         {
             StringBuilder sb = new StringBuilder();
@@ -437,6 +453,16 @@ namespace DanfeSharp.Next.Modelo
             {
                 if (sb.Length > 0) sb.Append(" ");
                 sb.Append(nfref);
+            }
+
+            // Grupos de volumes que passam das linhas do quadro do transportador, cada um como está no XML.
+            var volumes = Transportadora?.VolumesNasInformacoesComplementares.ToList() ?? new List<VolumeViewModel>();
+            int numeroVolume = TransportadoraViewModel.LinhasVolumesNoQuadro;
+            foreach (var v in volumes)
+            {
+                numeroVolume++;
+                if (sb.Length > 0) sb.Append("\r\n");
+                sb.Append($"Volume {numeroVolume}: ").Append(TextoVolume(v));
             }
 
 
