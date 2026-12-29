@@ -135,6 +135,11 @@ namespace DanfeSharp.Next.NFSe
         /// </summary>
         public double? vCalcAjusteBCIBSCBS { get; set; }
 
+        /// <summary>
+        /// Receita bruta dos optantes do Simples Nacional, base do IBS e da CBS nesse regime (NT 009, item 2.4).
+        /// </summary>
+        public double? vReceitaBrutaSN { get; set; }
+
         public AliquotasIbsUf uf { get; set; }
         public AliquotasIbsMun mun { get; set; }
         public AliquotasCbs fed { get; set; }
@@ -177,6 +182,20 @@ namespace DanfeSharp.Next.NFSe
         public double? vTotNF { get; set; }
         public TotalIbsNFSe gIBS { get; set; }
         public TotalCbsNFSe gCBS { get; set; }
+        public TributacaoSimplesNacionalNFSe gTribSN { get; set; }
+    }
+
+    /// <summary>
+    /// IBS e CBS apurados pelo Simples Nacional (NT 009, item 2.4).
+    /// </summary>
+    [Serializable]
+    [XmlType(AnonymousType = true, Namespace = Namespaces.NFSe)]
+    public class TributacaoSimplesNacionalNFSe
+    {
+        public double? pIBSSN { get; set; }
+        public double? vIBSSN { get; set; }
+        public double? pCBSSN { get; set; }
+        public double? vCBSSN { get; set; }
     }
 
     [Serializable]
@@ -309,6 +328,12 @@ namespace DanfeSharp.Next.NFSe
     {
         public string opSimpNac { get; set; }
         public string regApTribSN { get; set; }
+
+        /// <summary>
+        /// Regime de apuração do IBS e da CBS pelo Simples Nacional (NT 009, item 2.4).
+        /// </summary>
+        public string regApIBSCBSSN { get; set; }
+
         public string regEspTrib { get; set; }
     }
 
@@ -359,6 +384,23 @@ namespace DanfeSharp.Next.NFSe
     {
         public string inscImobFisc { get; set; }
         public string cObra { get; set; }
+        public string cCIB { get; set; }
+        public EnderecoSimplesDps end { get; set; }
+    }
+
+    /// <summary>
+    /// Endereço de obra ou de imóvel: CEP, ou código postal quando no exterior.
+    /// </summary>
+    [Serializable]
+    [XmlType(AnonymousType = true, Namespace = Namespaces.NFSe)]
+    public class EnderecoSimplesDps
+    {
+        public string CEP { get; set; }
+        public EnderecoExteriorDps endExt { get; set; }
+        public string xLgr { get; set; }
+        public string nro { get; set; }
+        public string xCpl { get; set; }
+        public string xBairro { get; set; }
     }
 
     [Serializable]
@@ -385,6 +427,11 @@ namespace DanfeSharp.Next.NFSe
         public string xDescServ { get; set; }
         public string cNBS { get; set; }
         public string cIntContrib { get; set; }
+
+        /// <summary>
+        /// Código da atividade do Simples Nacional, conforme a LC 123/2006 (NT 009, item 2.4).
+        /// </summary>
+        public string cAtvSN { get; set; }
     }
 
     [Serializable]
@@ -428,6 +475,11 @@ namespace DanfeSharp.Next.NFSe
     {
         public double? pAjusteBCISSQN { get; set; }
         public double? vAjusteBCISSQN { get; set; }
+
+        /// <summary>
+        /// Ajuste da base do IBS/CBS nos casos de comércio exterior. Pode ser negativo.
+        /// </summary>
+        public double? vAjusteBCIBSCBSComExt { get; set; }
     }
 
     [Serializable]
@@ -559,6 +611,11 @@ namespace DanfeSharp.Next.NFSe
         public string indDest { get; set; }
         public PessoaDps dest { get; set; }
         public ImovelDps imovel { get; set; }
+
+        [XmlElement("bensMoveis")]
+        public List<BemMovelDps> bensMoveis { get; set; }
+
+        public CondominioDps condominios { get; set; }
         public ValoresIbsCbsDps valores { get; set; }
     }
 
@@ -567,12 +624,77 @@ namespace DanfeSharp.Next.NFSe
     public class ImovelDps
     {
         /// <summary>
-        /// Inscrição imobiliária no leiaute anterior à NT 009, direto no grupo imovel.
+        /// Inscrição imobiliária, CIB e endereço no leiaute anterior à NT 009, direto no grupo imovel.
         /// </summary>
         public string inscImobFisc { get; set; }
+        public string cCIB { get; set; }
+        public EnderecoSimplesDps end { get; set; }
+
+        public string cMun { get; set; }
+        public LocacaoImovelDps gLocacao { get; set; }
 
         [XmlElement("gUnidImob")]
         public List<UnidadeImobiliariaDps> gUnidImob { get; set; }
+    }
+
+    /// <summary>
+    /// Locação, cessão onerosa ou arrendamento de bens imóveis (subitem 99.03).
+    /// </summary>
+    [Serializable]
+    [XmlType(AnonymousType = true, Namespace = Namespaces.NFSe)]
+    public class LocacaoImovelDps
+    {
+        public double? pCopropriedade { get; set; }
+        public double? vTotOper { get; set; }
+        public double? vDescIncondTot { get; set; }
+        public double? vDescCondTot { get; set; }
+        public string dVencOrig { get; set; }
+    }
+
+    /// <summary>
+    /// Bem móvel objeto de locação (código 99.04.01).
+    /// </summary>
+    [Serializable]
+    [XmlType(AnonymousType = true, Namespace = Namespaces.NFSe)]
+    public class BemMovelDps
+    {
+        public string cNCMBemMovel { get; set; }
+        public string xNCMBemMovel { get; set; }
+        public string qtdNCMBemMovel { get; set; }
+    }
+
+    /// <summary>
+    /// Operações de condomínios (subitem 99.05).
+    /// </summary>
+    [Serializable]
+    [XmlType(AnonymousType = true, Namespace = Namespaces.NFSe)]
+    public class CondominioDps
+    {
+        public string dVencOrig { get; set; }
+
+        [XmlElement("gCobranca")]
+        public List<CobrancaCondominioDps> gCobranca { get; set; }
+
+        [XmlElement("gDesconto")]
+        public List<DescontoCondominioDps> gDesconto { get; set; }
+    }
+
+    [Serializable]
+    [XmlType(AnonymousType = true, Namespace = Namespaces.NFSe)]
+    public class CobrancaCondominioDps
+    {
+        public string tpCobranca { get; set; }
+        public string xTpCobranca { get; set; }
+        public double? vCobranca { get; set; }
+    }
+
+    [Serializable]
+    [XmlType(AnonymousType = true, Namespace = Namespaces.NFSe)]
+    public class DescontoCondominioDps
+    {
+        public string tpDesconto { get; set; }
+        public string xTpDesconto { get; set; }
+        public double? vDesconto { get; set; }
     }
 
     [Serializable]
@@ -580,6 +702,8 @@ namespace DanfeSharp.Next.NFSe
     public class UnidadeImobiliariaDps
     {
         public string inscImobFisc { get; set; }
+        public string cCIB { get; set; }
+        public EnderecoSimplesDps end { get; set; }
     }
 
     [Serializable]

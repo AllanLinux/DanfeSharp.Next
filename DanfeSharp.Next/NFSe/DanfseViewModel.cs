@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 
 namespace DanfeSharp.Next.NFSe
 {
@@ -21,7 +22,7 @@ namespace DanfeSharp.Next.NFSe
         public String Municipio { get; set; }
 
         /// <summary>
-        /// Código IBGE do município e CEP, ex.: 33.04557 / 20.080-002.
+        /// Código IBGE do município e CEP, ex.: 3304557 / 20.080-002.
         /// </summary>
         public String CodigoIbgeCep { get; set; }
 
@@ -37,13 +38,82 @@ namespace DanfeSharp.Next.NFSe
         /// Regime de apuração tributária pelo Simples Nacional (apenas do prestador).
         /// </summary>
         public String RegimeApuracaoSimplesNacional { get; set; }
+
+        /// <summary>
+        /// Regime de apuração do IBS e da CBS pelo Simples Nacional (regApIBSCBSSN, apenas do prestador).
+        /// </summary>
+        public String RegimeApuracaoIbsCbsSimplesNacional { get; set; }
     }
 
     /// <summary>
-    /// Modelo da DANFSe (Documento Auxiliar da NFS-e) do padrão nacional, leiaute v2.0.
+    /// Imóveis objeto da operação, na DANFSe Especial (NT 008, item 3.1.2).
+    /// </summary>
+    public class ImoveisNfseViewModel
+    {
+        /// <summary>
+        /// Código IBGE, município e UF, ex.: 3304557 / Rio de Janeiro / RJ.
+        /// </summary>
+        public String Municipio { get; set; }
+        public DateTime? DataVencimentoOriginal { get; set; }
+
+        public double? PercentualCopropriedade { get; set; }
+        public double? ValorTotalOperacao { get; set; }
+        public double? DescontoIncondicionado { get; set; }
+        public double? DescontoCondicionado { get; set; }
+
+        public List<UnidadeImobiliariaNfseViewModel> Unidades { get; set; } = new List<UnidadeImobiliariaNfseViewModel>();
+    }
+
+    public class UnidadeImobiliariaNfseViewModel
+    {
+        /// <summary>
+        /// Código do CIB ou, sem ele, o endereço com o CEP.
+        /// </summary>
+        public String CibOuEndereco { get; set; }
+        public String InscricaoImobiliaria { get; set; }
+    }
+
+    /// <summary>
+    /// Bem móvel objeto da operação, na DANFSe Especial (NT 008, item 3.1.3).
+    /// </summary>
+    public class BemMovelNfseViewModel
+    {
+        public String Ncm { get; set; }
+        public String Descricao { get; set; }
+        public String Quantidade { get; set; }
+    }
+
+    /// <summary>
+    /// Operações de condomínios, na DANFSe Especial (NT 008, item 3.1.4).
+    /// </summary>
+    public class CondominioNfseViewModel
+    {
+        public DateTime? DataVencimentoOriginal { get; set; }
+        public List<ValorCondominioNfseViewModel> Cobrancas { get; set; } = new List<ValorCondominioNfseViewModel>();
+        public List<ValorCondominioNfseViewModel> Descontos { get; set; } = new List<ValorCondominioNfseViewModel>();
+    }
+
+    /// <summary>
+    /// Cobrança ou desconto do condomínio.
+    /// </summary>
+    public class ValorCondominioNfseViewModel
+    {
+        public String Tipo { get; set; }
+        public String Descricao { get; set; }
+        public double? Valor { get; set; }
+    }
+
+    /// <summary>
+    /// Modelo da DANFSe (Documento Auxiliar da NFS-e) do padrão nacional: DANFSe v2.1 ou DANFSe Especial v1.0 (NT 008 v1.03.01).
     /// </summary>
     public class DanfseViewModel
     {
+        /// <summary>
+        /// Gera a DANFSe Especial v1.0, dos novos fatos geradores do IBS e da CBS (NT 008, seção 3). Preenchido pelo leitor
+        /// quando o código de tributação nacional é dos subitens 99.02 a 99.05; o 99.01 continua na DANFSe v2.1.
+        /// </summary>
+        public bool Especial { get; set; }
+
         #region Cabeçalho e identificação
 
         public String ChaveAcesso { get; set; }
@@ -147,6 +217,35 @@ namespace DanfeSharp.Next.NFSe
         public String DescricaoTributacaoNacional { get; set; }
         public String DescricaoServico { get; set; }
 
+        /// <summary>
+        /// Descrição da NBS (xNBS), impressa na DANFSe Especial.
+        /// </summary>
+        public String DescricaoNbs { get; set; }
+
+        /// <summary>
+        /// Descrição da atividade do Simples Nacional (cAtvSN). Sem ela, a linha não é impressa (NT 008, nota 6).
+        /// </summary>
+        public String AtividadeSimplesNacional { get; set; }
+
+        #endregion
+
+        #region Operação da DANFSe Especial
+
+        /// <summary>
+        /// Imóveis objeto da operação. Null quando não informados; o quadro não é impresso.
+        /// </summary>
+        public ImoveisNfseViewModel Imoveis { get; set; }
+
+        /// <summary>
+        /// Bens móveis objeto da operação. Vazio quando não informados; o quadro não é impresso.
+        /// </summary>
+        public List<BemMovelNfseViewModel> BensMoveis { get; set; } = new List<BemMovelNfseViewModel>();
+
+        /// <summary>
+        /// Operações de condomínios. Null quando não informadas; o quadro não é impresso.
+        /// </summary>
+        public CondominioNfseViewModel Condominio { get; set; }
+
         #endregion
 
         #region Tributação municipal (ISSQN)
@@ -175,7 +274,7 @@ namespace DanfeSharp.Next.NFSe
         public String NumeroProcessoSuspensao { get; set; }
 
         /// <summary>
-        /// Exibe a linha do regime especial, imunidade e suspensão, só quando a nota informa algum deles (NT 008, nota 5).
+        /// Exibe a linha do regime especial, imunidade e suspensão, só quando a nota informa algum deles (NT 008, nota 6).
         /// </summary>
         public bool ExibirRegimeEspecial { get; set; }
 
@@ -197,7 +296,7 @@ namespace DanfeSharp.Next.NFSe
         public double? CalculoBeneficioMunicipal { get; set; }
 
         /// <summary>
-        /// Total das deduções e reduções da base de cálculo do ISSQN.
+        /// "Total de Ajustes (Deduções/Reduções)" da base de cálculo do ISSQN: vAjusteBCISSQN + vCalcAjusteBCISSQN.
         /// </summary>
         public double? TotalDeducoesReducoes { get; set; }
 
@@ -219,7 +318,7 @@ namespace DanfeSharp.Next.NFSe
 
         /// <summary>
         /// Exibe a linha de PIS/COFINS de apuração própria e da descrição das contribuições retidas. Pela NT 008
-        /// (nota 6), ela é impressa só nas NFS-e com competência até o fim de 2026.
+        /// (nota 7), ela é impressa só nas NFS-e com competência até o fim de 2026.
         /// </summary>
         public bool ExibirPisCofins { get; set; } = true;
 
@@ -234,6 +333,9 @@ namespace DanfeSharp.Next.NFSe
         /// </summary>
         public String IndicadorOperacaoIncidencia { get; set; }
 
+        /// <summary>
+        /// "Ajustes da Base de Cálculo" do IBS e da CBS, sem o sinal (NT 008, item 2.4.5).
+        /// </summary>
         public double? ExclusoesReducoesBaseCalculo { get; set; }
         public double? BaseCalculoIbsCbs { get; set; }
 
@@ -255,6 +357,28 @@ namespace DanfeSharp.Next.NFSe
 
         #endregion
 
+        #region Simples Nacional
+
+        public double? ReceitaBrutaSimplesNacional { get; set; }
+        public double? AliquotaIbsSimplesNacional { get; set; }
+        public double? ValorIbsSimplesNacional { get; set; }
+        public double? AliquotaCbsSimplesNacional { get; set; }
+        public double? ValorCbsSimplesNacional { get; set; }
+
+        /// <summary>
+        /// Exibe a linha das alíquotas e dos valores do IBS e da CBS no Simples Nacional, só quando informados (NT 008, nota 6).
+        /// </summary>
+        public bool ExibirTributosSimplesNacional => AliquotaIbsSimplesNacional.HasValue || ValorIbsSimplesNacional.HasValue
+            || AliquotaCbsSimplesNacional.HasValue || ValorCbsSimplesNacional.HasValue;
+
+        /// <summary>
+        /// Exibe o quadro do Simples Nacional. Sem dados, como nas notas de não optantes, ele é suprimido
+        /// (NT 008, item 2.3.3 e Anexo I).
+        /// </summary>
+        public bool ExibirSimplesNacional => ReceitaBrutaSimplesNacional.HasValue || ExibirTributosSimplesNacional;
+
+        #endregion
+
         #region Valor total
 
         public double? ValorServico { get; set; }
@@ -265,12 +389,21 @@ namespace DanfeSharp.Next.NFSe
         public double? TotalIbsCbs { get; set; }
 
         /// <summary>
-        /// Valor líquido com o IBS e a CBS, quando cobrados (vTotNF).
+        /// Valor líquido com o IBS e a CBS (vTotNF) ou, sem o grupo IBSCBS na DPS, o valor líquido da NFS-e (NT 008, item 2.4.5).
         /// </summary>
         public double? ValorLiquidoComIbsCbs { get; set; }
 
         #endregion
 
+        /// <summary>
+        /// Todas as informações complementares, com os rótulos da NT 008, e a linha fixa dos totais aproximados dos tributos.
+        /// </summary>
         public String InformacoesComplementares { get; set; }
+
+        /// <summary>
+        /// Texto do contribuinte (xInfComp) como está em <see cref="InformacoesComplementares"/>. É o único que pode ser
+        /// abreviado quando falta espaço (NT 008, item 2.1.13).
+        /// </summary>
+        public String InformacoesContribuinte { get; set; }
     }
 }

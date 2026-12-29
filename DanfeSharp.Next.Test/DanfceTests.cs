@@ -84,6 +84,75 @@ namespace DanfeSharp.Next.Test
             Assert.IsFalse(m.CalculoImposto.PossuiIbsCbsIs);
         }
 
+        #region Manual do DANFE NFC-e 6.1: valores finais e tributos informativos
+
+        private DanfceViewModel LerAlterado(params string[] trocas)
+        {
+            var xml = File.ReadAllText(Path.Combine(InputDirectory, "nfce_autorizada.xml"));
+            for (int i = 0; i < trocas.Length; i += 2)
+            {
+                Assert.IsTrue(xml.Contains(trocas[i]), trocas[i]);
+                xml = xml.Replace(trocas[i], trocas[i + 1]);
+            }
+            return DanfceViewModelCreator.CriarDeStringXml(xml);
+        }
+
+        [TestMethod]
+        public void ValorAPagar_VNFTot_QuandoInformado()
+        {
+            Assert.AreEqual(124.37, Ler("nfce_autorizada.xml").CalculoImposto.ValorFinalNota, 0.001);
+            Assert.AreEqual(123.11, LerAlterado("<vNFTot>124.37</vNFTot>", "").CalculoImposto.ValorFinalNota, 0.001);
+        }
+
+        [TestMethod]
+        public void ValoresFinais_SubstituemOsSemTributos()
+        {
+            var m = LerAlterado(
+                "<vNF>123.11</vNF>", "<vNF>123.11</vNF><vProdFinalTot>140.00</vProdFinalTot><vDescFinalTot>2.50</vDescFinalTot><vFreteFinalTot>1.50</vFreteFinalTot><vOutroFinalTot>0.50</vOutroFinalTot>");
+
+            Assert.AreEqual(140.00, m.ValorTotalItens.Value, 0.001);
+            Assert.AreEqual(2.50, m.Desconto, 0.001);
+            Assert.AreEqual(2.00, m.Acrescimos, 0.001);
+            Assert.AreEqual(125.11, Ler("nfce_autorizada.xml").ValorTotalItens.Value, 0.001);
+        }
+
+        [TestMethod]
+        public void ValorTotal_SomaDosItensFinais_SemOTotalFinal()
+        {
+            var m = Ler("nfce_autorizada.xml");
+            double antes = m.ValorTotalItens.Value;
+            m.Produtos[0].ValorUnitarioFinal = m.Produtos[0].ValorUnitario + 1;
+            m.Produtos[0].ValorTotalFinal = m.Produtos[0].ValorTotal + 1;
+            Assert.AreEqual(antes + 1, m.ValorTotalItens.Value, 0.001);
+            Gerar(m, "nfce_valores_finais.pdf");
+        }
+
+        [TestMethod]
+        public void TributosJaIncluidos_SoQuandoOTotalComprova()
+        {
+            Assert.IsTrue(Ler("nfce_autorizada.xml").TributosIncluidosNoValorAPagar);
+            // Período de testes: tributos destacados, mas fora do total.
+            Assert.IsFalse(LerAlterado("<vNFTot>124.37</vNFTot>", "<vNFTot>123.11</vNFTot>").TributosIncluidosNoValorAPagar);
+            Assert.IsFalse(LerAlterado("<vNFTot>124.37</vNFTot>", "").TributosIncluidosNoValorAPagar);
+        }
+
+        [DataTestMethod]
+        [DataRow(LarguraBobina.Mm80, "nfce_monofasia_is_80mm.pdf")]
+        [DataRow(LarguraBobina.Mm58, "nfce_monofasia_is_58mm.pdf")]
+        public void TributosInformativos_ComMonofasiaEIs(LarguraBobina bobina, string pdf)
+        {
+            var m = LerAlterado(
+                "<IBSCBSTot>", "<ISTot><vIS>2.00</vIS></ISTot><IBSCBSTot>",
+                "</IBSCBSTot>", "<gMono><vIBSMono>3.10</vIBSMono><vCBSMono>4.20</vCBSMono><vIBSMonoReten>0.50</vIBSMonoReten><vCBSMonoReten>0.70</vCBSMonoReten><vIBSMonoRet>0.00</vIBSMonoRet><vCBSMonoRet>0.00</vCBSMonoRet></gMono></IBSCBSTot>");
+            m.LarguraBobina = bobina;
+
+            Assert.AreEqual(2.00, m.CalculoImposto.ValorImpostoSeletivo);
+            Assert.AreEqual(3.10, m.CalculoImposto.ValorIbsMonofasico);
+            Gerar(m, pdf);
+        }
+
+        #endregion
+
         [TestMethod]
         public void NFe_Modelo55_NaoEhAceita()
         {

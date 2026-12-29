@@ -16,7 +16,7 @@ namespace DanfeSharp.Next.NFSe
         /// <summary>
         /// Endereço de consulta pública da NFS-e codificado no QR Code da DANFSe.
         /// </summary>
-        public const String UrlConsultaPublica = "https://www.nfse.gov.br/ConsultaPublica?tpc=1&chave=";
+        public const String UrlConsultaPublica = "https://www.nfse.gov.br/ConsultaPublica/?tpc=1&chave=";
 
         public static DanfseViewModel CriarDeArquivoXml(String caminho)
         {
@@ -93,15 +93,28 @@ namespace DanfeSharp.Next.NFSe
                 Destinatario = destinatarioProprioTomador ? null : Pessoa(dps.dest ?? ibsCbsDps?.dest),
                 DestinatarioProprioTomador = destinatarioProprioTomador,
                 ExibirMunicipioEmissor = !(Vazio(dps.serv?.cServ?.cTribNac)?.StartsWith("99") ?? false),
+                Especial = OperacaoEspecial(dps.serv?.cServ?.cTribNac),
             };
 
             PreencherServico(m, inf, dps);
+            if (m.Especial) PreencherOperacaoEspecial(m, ibsCbsDps);
             PreencherTributacao(m, inf, dps);
             PreencherIbsCbs(m, inf.IBSCBS, ibsCbsDps);
             PreencherTotais(m, inf, dps);
-            m.InformacoesComplementares = InformacoesComplementares(inf, dps);
+            PreencherInformacoesComplementares(m, inf, dps);
 
             return m;
+        }
+
+        /// <summary>
+        /// Novos fatos geradores do IBS e da CBS, que usam a DANFSe Especial: subitens 99.02 (bens imateriais), 99.03 (bens
+        /// imóveis), 99.04 (bens móveis) e 99.05 (condomínios). O 99.01 (outros serviços sem ISSQN e ICMS) não é um deles
+        /// (NT 007, item 3.a, e NT 008, seção 3).
+        /// </summary>
+        private static bool OperacaoEspecial(String cTribNac)
+        {
+            var c = Vazio(cTribNac);
+            return c != null && (c.StartsWith("9902") || c.StartsWith("9903") || c.StartsWith("9904") || c.StartsWith("9905"));
         }
 
         #region Participantes
@@ -132,6 +145,7 @@ namespace DanfeSharp.Next.NFSe
             var reg = prest?.regTrib;
             p.SimplesNacional = reg?.opSimpNac == null ? null : Descricao(reg.opSimpNac, OpcoesSimplesNacional);
             p.RegimeApuracaoSimplesNacional = reg?.regApTribSN == null ? null : Descricao(reg.regApTribSN, RegimesApuracaoSimplesNacional);
+            p.RegimeApuracaoIbsCbsSimplesNacional = Descricao(reg?.regApIBSCBSSN, RegimesApuracaoIbsCbsSimplesNacional);
 
             return p;
         }
@@ -185,9 +199,15 @@ namespace DanfeSharp.Next.NFSe
             var serv = dps.serv;
             var c = serv?.cServ;
 
-            m.CodigoTributacao = $"{CodigoTributacaoNacional(c?.cTribNac) ?? "-"} / {Vazio(c?.cTribMun) ?? "-"}";
+            var nacional = CodigoTributacaoNacional(c?.cTribNac) ?? "-";
+
+            // A DANFSe Especial só tem o código e a descrição nacionais (NT 008, item 3.1.1).
+            m.CodigoTributacao = m.Especial ? nacional : $"{nacional} / {Vazio(c?.cTribMun) ?? "-"}";
             m.CodigoNbs = CodigoNbs(c?.cNBS);
-            m.DescricaoTributacaoNacional = Espacos(Vazio(inf.xTribMun) ?? inf.xTribNac);
+            m.DescricaoTributacaoNacional = Espacos(m.Especial ? inf.xTribNac : Vazio(inf.xTribMun) ?? inf.xTribNac);
+            m.DescricaoNbs = Espacos(inf.xNBS);
+            // O código pode vir com ou sem o zero à esquerda (07 na NT 008, 7 na NT 009).
+            m.AtividadeSimplesNacional = Descricao(Vazio(c?.cAtvSN)?.TrimStart('0'), AtividadesSimplesNacional);
             m.DescricaoServico = EspacosPreservandoLinhas(c?.xDescServ);
 
             var local = serv?.locPrest;
@@ -195,6 +215,69 @@ namespace DanfeSharp.Next.NFSe
                 m.LocalPrestacao = $"{inf.xLocPrestacao ?? Municipios.Nome(local.cLocPrestacao) ?? local.cLocPrestacao} / {Municipios.Uf(local.cLocPrestacao) ?? "-"} / -";
             else if (!String.IsNullOrWhiteSpace(local?.cPaisPrestacao))
                 m.LocalPrestacao = $"- / - / {local.cPaisPrestacao}";
+        }
+
+        /// <summary>
+        /// Quadros próprios da DANFSe Especial: imóveis, bens móveis e condomínios (NT 008, itens 3.1.2 a 3.1.4).
+        /// </summary>
+        private static void PreencherOperacaoEspecial(DanfseViewModel m, IbsCbsDps ib)
+        {
+            var imovel = ib?.imovel;
+            if (imovel != null)
+            {
+                var cMun = Vazio(imovel.cMun);
+                var loc = imovel.gLocacao;
+                m.Imoveis = new ImoveisNfseViewModel
+                {
+                    Municipio = cMun == null ? null : $"{cMun} / {Municipios.Nome(cMun) ?? "-"} / {Municipios.Uf(cMun) ?? "-"}",
+                    DataVencimentoOriginal = Data(loc?.dVencOrig),
+                    PercentualCopropriedade = loc?.pCopropriedade,
+                    ValorTotalOperacao = loc?.vTotOper,
+                    DescontoIncondicionado = loc?.vDescIncondTot,
+                    DescontoCondicionado = loc?.vDescCondTot,
+                };
+                m.Imoveis.Unidades.AddRange((imovel.gUnidImob ?? new List<UnidadeImobiliariaDps>()).Select(u => new UnidadeImobiliariaNfseViewModel
+                {
+                    CibOuEndereco = Vazio(u.cCIB) ?? EnderecoImovel(u.end),
+                    InscricaoImobiliaria = Vazio(u.inscImobFisc),
+                }));
+            }
+
+            if (ib?.bensMoveis != null)
+                m.BensMoveis.AddRange(ib.bensMoveis.Select(b => new BemMovelNfseViewModel
+                {
+                    Ncm = Ncm(b.cNCMBemMovel),
+                    Descricao = Espacos(b.xNCMBemMovel),
+                    Quantidade = Vazio(b.qtdNCMBemMovel),
+                }));
+
+            var cond = ib?.condominios;
+            if (cond != null)
+            {
+                m.Condominio = new CondominioNfseViewModel { DataVencimentoOriginal = Data(cond.dVencOrig) };
+                m.Condominio.Cobrancas.AddRange((cond.gCobranca ?? new List<CobrancaCondominioDps>()).Select(c => new ValorCondominioNfseViewModel
+                {
+                    Tipo = Descricao(c.tpCobranca, TiposCobrancaCondominio),
+                    Descricao = Espacos(c.xTpCobranca),
+                    Valor = c.vCobranca,
+                }));
+                m.Condominio.Descontos.AddRange((cond.gDesconto ?? new List<DescontoCondominioDps>()).Select(d => new ValorCondominioNfseViewModel
+                {
+                    Tipo = Descricao(d.tpDesconto, TiposDescontoCondominio),
+                    Descricao = Espacos(d.xTpDesconto),
+                    Valor = d.vDesconto,
+                }));
+            }
+        }
+
+        /// <summary>
+        /// Endereço do imóvel, ex.: Avenida Erasmo Braga, 11-A, Centro, CEP 12.345-578.
+        /// </summary>
+        private static String EnderecoImovel(EnderecoSimplesDps end)
+        {
+            if (end == null) return null;
+            var cep = Cep(end.CEP) ?? Vazio(end.endExt?.cEndPost);
+            return Juntar(", ", end.xLgr, end.nro, end.xCpl, end.xBairro, cep == null ? null : "CEP " + cep);
         }
 
         private static void PreencherTributacao(DanfseViewModel m, InfNFSe inf, InfDps dps)
@@ -227,12 +310,15 @@ namespace DanfeSharp.Next.NFSe
             m.BeneficioMunicipal = BeneficioMunicipal(valores?.tpBM, mun?.BM);
             m.CalculoBeneficioMunicipal = valores?.vCalcBM ?? mun?.BM?.vRedBCBM;
 
-            // Total deduções/reduções: vDR ou vCalcDR, mais o valor de reembolso/repasse/ressarcimento (NT 008, item 2.4.5).
-            // NT 009 (item 2.3): vDedRed vira vAjusteBC/vAjusteBCISSQN, vCalcDR vira vCalcAjusteBCISSQN e vCalcReeRepRes vira vCalcAjusteBCIBSCBS.
-            var deducoes = dps.valores?.vAjusteBC?.vAjusteBCISSQN ?? valores?.vCalcAjusteBCISSQN ?? dps.valores?.vDedRed?.vDR ?? valores?.vCalcDR;
-            var reembolso = ReembolsoRepasseRessarcimento(inf.IBSCBS);
-            if (deducoes.HasValue || (reembolso ?? 0) > 0)
-                m.TotalDeducoesReducoes = Math.Round((deducoes ?? 0) + (reembolso ?? 0), 2);
+            // Total de ajustes (deduções/reduções): vAjusteBCISSQN + vCalcAjusteBCISSQN (NT 008 v1.03.01, item 2.4.5).
+            m.TotalDeducoesReducoes = Soma(dps.valores?.vAjusteBC?.vAjusteBCISSQN, valores?.vCalcAjusteBCISSQN);
+            if (!m.TotalDeducoesReducoes.HasValue)
+            {
+                // Leiaute anterior à NT 009, com a fórmula que valia para ele (NT 008 v1.02): vDR ou vCalcDR, mais vCalcReeRepRes.
+                var deducoes = dps.valores?.vDedRed?.vDR ?? valores?.vCalcDR;
+                var reembolso = inf.IBSCBS?.valores?.vCalcReeRepRes;
+                if (deducoes.HasValue || (reembolso ?? 0) > 0) m.TotalDeducoesReducoes = Soma(deducoes, reembolso);
+            }
 
             m.ExibirBeneficioMunicipal = valores?.tpBM != null || mun?.BM != null || m.CalculoBeneficioMunicipal.HasValue
                 || m.TotalDeducoesReducoes.HasValue || dps.valores?.vDescCondIncond?.vDescIncond != null;
@@ -261,7 +347,7 @@ namespace DanfeSharp.Next.NFSe
             if (tpRet != null)
                 m.DescricaoContribuicoesSociaisRetidas = TiposRetencaoPisCofins.TryGetValue(tpRet, out String d) ? $"{tpRet} - {d}" : tpRet;
 
-            // Linha impressa só para competências até o fim de 2026 (NT 008, nota 6).
+            // Linha impressa só para competências até o fim de 2026 (NT 008, nota 7).
             m.ExibirPisCofins = !m.Competencia.HasValue || m.Competencia.Value.Year <= 2026;
         }
 
@@ -279,15 +365,9 @@ namespace DanfeSharp.Next.NFSe
                 m.IndicadorOperacaoIncidencia = $"{Vazio(ibDps?.cIndOp) ?? "-"} / {Vazio(cLoc) ?? "-"} / {ib?.xLocalidadeIncid ?? Municipios.Nome(cLoc) ?? "-"} / {Municipios.Uf(cLoc) ?? "-"}";
             }
 
-            // Sem o grupo IBS/CBS, a DANFSe do site mantém as barras de cada campo e totais zerados.
+            // Sem o grupo IBS/CBS, as barras de cada campo são mantidas.
             m.CstClassificacaoTributaria = m.CstClassificacaoTributaria ?? "- / -";
             m.IndicadorOperacaoIncidencia = m.IndicadorOperacaoIncidencia ?? "- / - / - / -";
-            if (ib == null && ibDps == null)
-            {
-                m.TotalIbsCbs = 0;
-                m.ValorLiquidoComIbsCbs = 0;
-            }
-
             if (ib == null) return;
 
             var v = ib.valores;
@@ -308,6 +388,11 @@ namespace DanfeSharp.Next.NFSe
             m.ValorIbs = t?.gIBS?.vIBSTot;
             m.ValorCbs = t?.gCBS?.vCBS;
             m.ValorLiquidoComIbsCbs = t?.vTotNF;
+            m.ReceitaBrutaSimplesNacional = v?.vReceitaBrutaSN;
+            m.AliquotaIbsSimplesNacional = t?.gTribSN?.pIBSSN;
+            m.ValorIbsSimplesNacional = t?.gTribSN?.vIBSSN;
+            m.AliquotaCbsSimplesNacional = t?.gTribSN?.pCBSSN;
+            m.ValorCbsSimplesNacional = t?.gTribSN?.vCBSSN;
             m.TotalIbsCbs = m.ValorIbs.HasValue || m.ValorCbs.HasValue ? Math.Round((m.ValorIbs ?? 0) + (m.ValorCbs ?? 0), 2) : (double?)null;
         }
 
@@ -320,13 +405,19 @@ namespace DanfeSharp.Next.NFSe
             m.TotalRetencoes = inf.valores?.vTotalRet;
             m.ValorLiquido = inf.valores?.vLiq;
 
-            // Exclusões e reduções da base do IBS/CBS: somatório de desconto incondicionado, reembolso/repasse/ressarcimento,
-            // ISSQN, PIS e COFINS (NT 008, item 2.4.5).
-            // Só o vCalcReeRepRes fica no grupo IBSCBS; os demais campos existem mesmo quando a nota não traz IBS/CBS,
-            // então a soma é feita sempre. Sem nenhum dos campos, fica nulo e imprime "-" (NT 008, nota 12).
+            // Sem o grupo IBSCBS na DPS, o valor com IBS/CBS é o próprio valor líquido (NT 008, item 2.4.5).
+            if (dps.IBSCBS == null && !m.ValorLiquidoComIbsCbs.HasValue) m.ValorLiquidoComIbsCbs = m.ValorLiquido;
+
+            // Ajustes da base do IBS/CBS: somatório de desconto incondicionado, ajustes calculados (reembolso, repasse ou
+            // ressarcimento), ISSQN, PIS, COFINS e ajuste de comércio exterior, impresso sem o sinal (NT 008, item 2.4.5).
+            // Na DANFSe Especial entram também os ajustes de locação de imóveis (item 3.4.1).
+            // Só os ajustes calculados ficam no grupo IBSCBS; os demais campos existem mesmo quando a nota não traz IBS/CBS,
+            // então a soma é feita sempre. Sem nenhum dos campos, fica nulo e imprime "-" (NT 008, nota 14).
             var piscofins = valores?.trib?.tribFed?.piscofins;
-            m.ExclusoesReducoesBaseCalculo = Soma(m.DescontoIncondicionado, ReembolsoRepasseRessarcimento(inf.IBSCBS), inf.valores?.vISSQN,
-                piscofins?.vPis, piscofins?.vCofins);
+            m.ExclusoesReducoesBaseCalculo = Soma(m.DescontoIncondicionado, ReembolsoRepasseRessarcimento(inf.IBSCBS),
+                m.Especial ? inf.IBSCBS?.valores?.vCalcAjusteBCLocImoveis : null, inf.valores?.vISSQN,
+                piscofins?.vPis, piscofins?.vCofins, valores?.vAjusteBC?.vAjusteBCIBSCBSComExt);
+            if (m.ExclusoesReducoesBaseCalculo < 0) m.ExclusoesReducoesBaseCalculo = -m.ExclusoesReducoesBaseCalculo;
             if (!m.ExclusoesReducoesBaseCalculo.HasValue && inf.IBSCBS != null)
                 m.ExclusoesReducoesBaseCalculo = 0;
         }
@@ -359,15 +450,12 @@ namespace DanfeSharp.Next.NFSe
 
         /// <summary>
         /// Informações complementares na ordem e com os rótulos da NT 008 (item 2.4.5), separadas por " | ".
-        /// A linha dos totais aproximados dos tributos (Lei 12.741/2012) é fixa e fica por último.
+        /// A linha dos totais aproximados dos tributos (Lei 12.741/2012) é obrigatória, fixa e fica por último (nota 12).
         /// </summary>
-        private static String InformacoesComplementares(InfNFSe inf, InfDps dps)
+        private static void PreencherInformacoesComplementares(DanfseViewModel m, InfNFSe inf, InfDps dps)
         {
             var serv = dps.serv;
             var compl = serv?.infoCompl;
-            var imoveis = dps.IBSCBS?.imovel?.gUnidImob?.Select(u => Vazio(u.inscImobFisc)).Where(i => i != null);
-            var inscImob = Vazio(serv?.obra?.inscImobFisc) ?? (imoveis != null && imoveis.Any() ? String.Join(", ", imoveis) : null)
-                ?? Vazio(dps.IBSCBS?.imovel?.inscImobFisc); // leiaute anterior à NT 009 (imovel/inscImobFisc)
             var itensPedido = compl?.gItemPed?.xItemPed?.Select(Vazio).Where(i => i != null).ToList();
 
             var partes = new List<String>();
@@ -376,30 +464,72 @@ namespace DanfeSharp.Next.NFSe
                 if (!String.IsNullOrWhiteSpace(valor)) partes.Add($"{rotulo} {valor.Trim()}");
             }
 
-            Adicionar("Inf. Cont.:", Espacos(compl?.xInfComp));
             Adicionar("NFS-e Subst.:", dps.subst?.chSubstda);
             Adicionar("Doc. Ref.:", compl?.docRef);
-            Adicionar("Cod. Obra:", serv?.obra?.cObra);
-            Adicionar("Insc. Imob.:", inscImob);
-            Adicionar("Cod. Evt.:", serv?.atvEvento?.idAtvEvt);
+
+            // Na DANFSe Especial, os imóveis têm quadro próprio e não há obra, evento nem informações do município (item 3.4.1).
+            if (!m.Especial)
+            {
+                var obra = serv?.obra;
+                Adicionar("Inf. Obra - Cód. Obra:", obra?.cObra);
+                Adicionar("Inf. Obra - CIB:", obra?.cCIB);
+                Adicionar("Inf. Obra - CEP:", Cep(obra?.end?.CEP));
+                Adicionar("Inf. Obra - CEP Ext.:", obra?.end?.endExt?.cEndPost);
+
+                // No leiaute anterior à NT 009, os dados da unidade ficam direto no grupo imovel.
+                var imovel = dps.IBSCBS?.imovel;
+                var unidades = new List<UnidadeImobiliariaDps>(imovel?.gUnidImob ?? new List<UnidadeImobiliariaDps>());
+                if (imovel != null) unidades.Add(new UnidadeImobiliariaDps { inscImobFisc = imovel.inscImobFisc, cCIB = imovel.cCIB, end = imovel.end });
+
+                Adicionar("Inf. Imóvel - CIB:", Lista(unidades.Select(u => u.cCIB)));
+                Adicionar("Inf. Imóvel - CEP:", Lista(unidades.Select(u => Cep(u.end?.CEP))));
+                Adicionar("Insc. Imob.:", Lista(new[] { obra?.inscImobFisc }.Concat(unidades.Select(u => u.inscImobFisc))));
+                Adicionar("Cod. Evt.:", serv?.atvEvento?.idAtvEvt);
+            }
+
             Adicionar("Doc. Tec.:", compl?.idDocTec);
             Adicionar("Núm. Ped.:", compl?.xPed);
-            Adicionar("Item Ped.:", itensPedido == null || itensPedido.Count == 0 ? null : String.Join(", ", itensPedido));
-            Adicionar("Inf. A. T. Mun.:", inf.xOutInf);
+            Adicionar("Item Ped.:", itensPedido == null ? null : Lista(itensPedido));
+            if (!m.Especial) Adicionar("Inf. A. T. Mun.:", inf.xOutInf);
+
+            // Só o texto do contribuinte pode ser abreviado; os demais saem por completo (NT 008, item 2.1.13).
+            var demais = String.Join(" | ", partes);
+            var contribuinte = Espacos(compl?.xInfComp);
+            if (contribuinte != null)
+            {
+                const String rotulo = "Inf. Cont.: ";
+                int livre = 1997 - rotulo.Length - (demais.Length > 0 ? demais.Length + 3 : 0);
+                contribuinte = Limitar(contribuinte, Math.Max(0, livre));
+                m.InformacoesContribuinte = contribuinte;
+                demais = rotulo + contribuinte + (demais.Length > 0 ? " | " + demais : "");
+            }
 
             // Como na DANFSe do site, a primeira linha é das informações do contribuinte; sem elas, fica em branco.
-            var linhas = new List<String> { partes.Count > 0 ? Limitar(String.Join(" | ", partes), 1997) : String.Empty };
+            m.InformacoesComplementares = demais + "\n" + TotaisAproximados(dps.valores?.trib?.totTrib);
+        }
 
-            var tot = dps.valores?.trib?.totTrib;
-            if (tot?.vTotTrib != null)
-                linhas.Add($"Totais aproximados dos Tributos cfe. Lei n° 12.741/2012: Federais: {Moeda(tot.vTotTrib.vTotTribFed)}; Estaduais: {Moeda(tot.vTotTrib.vTotTribEst)}; Municipais: {Moeda(tot.vTotTrib.vTotTribMun)};");
-            else if (tot?.pTotTrib != null)
-                linhas.Add($"Totais aproximados dos Tributos cfe. Lei n° 12.741/2012: Federais: {Percentual(tot.pTotTrib.pTotTribFed)}; Estaduais: {Percentual(tot.pTotTrib.pTotTribEst)}; Municipais: {Percentual(tot.pTotTrib.pTotTribMun)};");
+        internal const String RotuloTotaisAproximados = "Totais Aproximados dos Tributos cfe. Lei nº 12.741/2012:";
+        internal const String RotuloAliquotaSimplesNacional = "Alíquota no Simples Nacional:";
 
-            if (tot?.pTotTribSN != null)
-                linhas.Add($"Percentual aproximado dos tributos do Simples Nacional: {Percentual(tot.pTotTribSN)}");
+        /// <summary>
+        /// Totais aproximados em reais ou em percentual, ou a alíquota no Simples Nacional. Sem valores no XML, saem com traço
+        /// (NT 008, notas 12 e 14).
+        /// </summary>
+        private static String TotaisAproximados(TotalTributosDps tot)
+        {
+            if (tot?.pTotTribSN != null) return $"{RotuloAliquotaSimplesNacional} {Percentual(tot.pTotTribSN)}";
 
-            return linhas.Count == 1 && linhas[0].Length == 0 ? null : String.Join("\n", linhas);
+            var p = tot?.pTotTrib;
+            var v = tot?.vTotTrib;
+            return p != null
+                ? $"{RotuloTotaisAproximados} Federais: {Percentual(p.pTotTribFed)}; Estaduais: {Percentual(p.pTotTribEst)}; Municipais: {Percentual(p.pTotTribMun)}"
+                : $"{RotuloTotaisAproximados} Federais: {Moeda(v?.vTotTribFed)}; Estaduais: {Moeda(v?.vTotTribEst)}; Municipais: {Moeda(v?.vTotTribMun)}";
+        }
+
+        private static String Lista(IEnumerable<String> valores)
+        {
+            var validos = valores.Select(Vazio).Where(v => v != null).Distinct().ToArray();
+            return validos.Length == 0 ? null : String.Join(", ", validos);
         }
 
         /// <summary>
@@ -449,6 +579,42 @@ namespace DanfeSharp.Next.NFSe
             { "1", "Regime de apuração dos tributos federais e municipal pelo SN" },
             { "2", "Regime de apuração dos tributos federais pelo SN e o ISSQN pela NFS-e conforme respectiva legislação municipal do tributo" },
             { "3", "Regime de apuração dos tributos federais e municipal pela NFS-e conforme respectivas legislações federal e municipal de cada tributo" },
+        };
+
+        private static readonly Dictionary<String, String> RegimesApuracaoIbsCbsSimplesNacional = new Dictionary<String, String>
+        {
+            { "1", "IBS e CBS apurados pelo SN" },
+            { "2", "CBS apurada pelo SN e IBS apurado pelo regime regular" },
+            { "3", "IBS e CBS apurados pelo regime regular" },
+        };
+
+        // NT 009, item 2.4. A NT 008 cita o código 99, que não consta desse domínio: sem descrição oficial, sai só o código.
+        private static readonly Dictionary<String, String> AtividadesSimplesNacional = new Dictionary<String, String>
+        {
+            { "7", "Prestação de serviços, cessão de direitos, de uso ou de espaço com incidência do ISS, tributados exclusivamente pelo Anexo III" },
+            { "8", "Prestação de serviços contábeis autorizados a pagar o ISS em valor fixo em guia do Município - Anexo III" },
+            { "9", "Prestação de serviços - Sujeitos ao Fator \"R\" – Anexo III ou V" },
+            { "10", "Prestação de serviços de transporte municipal rodoviário, metroviário, ferroviário e aquaviário de passageiros relacionados no subitem 16.01 da lista anexa à LC 116/2003 - Anexo III" },
+            { "11", "Locação de bens móveis e operações com serviços, bens imateriais e direitos, inclusive com bens imóveis, sem incidência de ISS - Anexo III" },
+            { "12", "Prestação de serviços da área da construção civil relacionados nos subitens 7.02 e 7.05 da lista anexa à LC 116/2003 - Anexo III" },
+            { "13", "Prestação de serviços da área da construção civil relacionados nos subitens 7.02 e 7.05 da lista anexa à LC 116/2003 - Anexo IV" },
+            { "14", "Prestação de serviços - Anexo IV" },
+            { "90", "Operações não tributadas" },
+        };
+
+        private static readonly Dictionary<String, String> TiposCobrancaCondominio = new Dictionary<String, String>
+        {
+            { "01", "Condomínio Ordinário" },
+            { "02", "Condomínio Privativo" },
+            { "03", "Fundo de Promoção e Propaganda (FPP)" },
+            { "04", "Impostos e Taxas" },
+            { "05", "Fundo de Reserva" },
+            { "99", "Outra Cobrança" },
+        };
+
+        private static readonly Dictionary<String, String> TiposDescontoCondominio = new Dictionary<String, String>
+        {
+            { "1", "Desconto Incondicionado" }, { "2", "Desconto Condicionado" },
         };
 
         private static readonly Dictionary<String, String> RegimesEspeciaisTributacao = new Dictionary<String, String>
@@ -549,12 +715,17 @@ namespace DanfeSharp.Next.NFSe
         }
 
         /// <summary>
-        /// Código do município como na DANFSe oficial: 3304557 → 33.04557.
+        /// Código do município sem pontuação, como na NT 008 (nnnnnnn): 3304557.
         /// </summary>
-        private static String CodigoIbge(String c)
+        private static String CodigoIbge(String c) => Vazio(c);
+
+        /// <summary>
+        /// Código NCM: 84713000 → 8471.30.00.
+        /// </summary>
+        private static String Ncm(String c)
         {
             c = Vazio(c);
-            return c != null && c.Length == 7 ? $"{c.Substring(0, 2)}.{c.Substring(2)}" : c;
+            return c != null && c.Length == 8 ? $"{c.Substring(0, 4)}.{c.Substring(4, 2)}.{c.Substring(6)}" : c;
         }
 
         /// <summary>

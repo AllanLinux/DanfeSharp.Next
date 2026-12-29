@@ -106,17 +106,17 @@ namespace DanfeSharp.Next.NFCe
             {
                 itens.Add(new ColunasCupom(_Fonte, Coluna(p.Codigo, 25), Coluna(p.Descricao, 75)));
                 itens.Add(new ColunasCupom(_Fonte, Coluna(p.Quantidade.Formatar(Formatador.FormatoNumero), 25, direita), Coluna(p.Unidade, 15, centro),
-                    Coluna(p.ValorUnitario.Formatar(), 30, direita), Coluna(p.ValorTotal.Formatar(), 30, direita)));
+                    Coluna((p.ValorUnitarioFinal ?? p.ValorUnitario).Formatar(), 30, direita), Coluna((p.ValorTotalFinal ?? p.ValorTotal).Formatar(), 30, direita)));
             }
 
             itens.Add(new SeparadorCupom());
 
             // Divisão III: totais e pagamentos
             itens.Add(Valor("Qtde. total de itens", m.Produtos.Count.ToString(), _Fonte));
-            itens.Add(Valor("Valor total R$", c.ValorTotalProdutos.Formatar(), _Fonte));
-            if (c.Desconto > 0) itens.Add(Valor("Desconto R$", c.Desconto.Formatar(), _Fonte));
+            itens.Add(Valor("Valor total R$", m.ValorTotalItens.Formatar(), _Fonte));
+            if (m.Desconto > 0) itens.Add(Valor("Desconto R$", m.Desconto.Formatar(), _Fonte));
             if (m.Acrescimos > 0) itens.Add(Valor("Acréscimos R$", m.Acrescimos.Formatar(), _Fonte));
-            itens.Add(Valor("Valor a Pagar R$", c.ValorTotalNota.Formatar(), _FonteNegrito));
+            itens.Add(Valor("Valor a Pagar R$", c.ValorFinalNota.Formatar(), _FonteNegrito));
 
             itens.Add(new EspacoCupom(1F));
             itens.Add(new ColunasCupom(_FonteNegrito, Coluna("FORMA DE PAGAMENTO", 65), Coluna("VALOR PAGO R$", 35, direita)));
@@ -127,6 +127,7 @@ namespace DanfeSharp.Next.NFCe
             if (m.Troco > 0) itens.Add(Valor("Troco R$", m.Troco.Formatar(), _Fonte));
 
             itens.Add(new SeparadorCupom());
+            AdicionarTributosInformativos(itens);
 
             // Divisão IV: consulta pela chave de acesso
             itens.Add(new TextoCupom("Consulte pela Chave de Acesso em", _FonteNegrito, centro));
@@ -171,6 +172,69 @@ namespace DanfeSharp.Next.NFCe
             return itens;
         }
 
+        /// <summary>
+        /// Bloco "TRIBUTOS MERAMENTE INFORMATIVOS" (Manual do DANFE NFC-e 6.1, item 3.1.3 e Figura E), logo após o valor a
+        /// pagar e as formas de pagamento. Só mostra os tributos informados no XML; a monofasia zerada é omitida.
+        /// </summary>
+        private void AdicionarTributosInformativos(List<ItemCupom> itens)
+        {
+            var c = ViewModel.CalculoImposto;
+            if (!c.PossuiIbsCbsIs) return;
+
+            var tributos = new List<String>();
+            Tributo(tributos, "CBS", c.ValorCbs);
+            Tributo(tributos, "IBS UF", c.ValorIbsUf);
+            Tributo(tributos, "IBS Mun", c.ValorIbsMunicipio);
+            Tributo(tributos, "IS", c.ValorImpostoSeletivo);
+
+            // O XML totaliza o IBS monofásico sem separar UF e município (grupo gMono).
+            var monofasia = new List<String>();
+            if (c.ExibirMonofasiaIbsCbs)
+            {
+                Tributo(monofasia, "CBS Monof.", c.ValorCbsMonofasica);
+                Tributo(monofasia, "IBS Monof.", c.ValorIbsMonofasico);
+                if (c.ValorCbsMonofasicaRetencao > 0) Tributo(monofasia, "CBS Monof. Ret.", c.ValorCbsMonofasicaRetencao);
+                if (c.ValorIbsMonofasicoRetencao > 0) Tributo(monofasia, "IBS Monof. Ret.", c.ValorIbsMonofasicoRetencao);
+            }
+
+            if (tributos.Count == 0 && monofasia.Count == 0) return;
+
+            var centro = AlinhamentoHorizontal.Centro;
+            itens.Add(new TextoCupom("TRIBUTOS MERAMENTE INFORMATIVOS", _FonteNegrito, centro));
+            if (ViewModel.TributosIncluidosNoValorAPagar) itens.Add(new TextoCupom("(Já incluídos no valor a pagar)", _FontePequena, centro));
+            foreach (var linha in DistribuirEmLinhas(tributos).Concat(DistribuirEmLinhas(monofasia)))
+                itens.Add(new TextoCupom(linha, _Fonte, centro));
+            itens.Add(new TextoCupom("Valores exibidos apenas para transparência tributária. Não alteram o valor total da NFC-e nem o valor a pagar.", _FontePequena, centro));
+            itens.Add(new SeparadorCupom());
+        }
+
+        private static void Tributo(List<String> lista, String nome, double? valor)
+        {
+            if (valor.HasValue) lista.Add($"{nome} R$ {valor.Formatar()}");
+        }
+
+        /// <summary>
+        /// Junta os tributos em linhas que cabem na bobina, sem separar o nome do valor.
+        /// </summary>
+        private IEnumerable<String> DistribuirEmLinhas(List<String> tributos)
+        {
+            const String separador = " | ";
+            float largura = _LarguraPapel - 2 * _Margem - 1F;
+            String linha = null;
+
+            foreach (var tributo in tributos)
+            {
+                if (linha != null && _Fonte.MedirLarguraTexto(linha + separador + tributo) > largura)
+                {
+                    yield return linha;
+                    linha = null;
+                }
+                linha = linha == null ? tributo : linha + separador + tributo;
+            }
+
+            if (linha != null) yield return linha;
+        }
+
         private static ColunasCupom Valor(String rotulo, String valor, Fonte fonte)
             => new ColunasCupom(fonte, Coluna(rotulo, 65), Coluna(valor, 35, AlinhamentoHorizontal.Direita));
 
@@ -194,16 +258,6 @@ namespace DanfeSharp.Next.NFCe
 
             if (c.ValorAproximadoTributos.HasValue)
                 linhas.Add($"Tributos Totais Incidentes (Lei Federal 12.741/2012): R$ {c.ValorAproximadoTributos.Formatar()}");
-
-            if (c.PossuiIbsCbsIs)
-            {
-                var rt = new List<String>();
-                if (c.ValorCbs.HasValue) rt.Add($"CBS R$ {c.ValorCbs.Formatar()}");
-                if (c.ValorIbsUf.HasValue) rt.Add($"IBS UF R$ {c.ValorIbsUf.Formatar()}");
-                if (c.ValorIbsMunicipio.HasValue) rt.Add($"IBS Mun. R$ {c.ValorIbsMunicipio.Formatar()}");
-                if (c.ValorImpostoSeletivo.HasValue) rt.Add($"IS R$ {c.ValorImpostoSeletivo.Formatar()}");
-                linhas.Add(String.Join(" | ", rt));
-            }
 
             if (!String.IsNullOrWhiteSpace(m.InformacoesComplementares)) linhas.Add(m.InformacoesComplementares.Replace(";", "\n"));
             if (!String.IsNullOrWhiteSpace(m.InformacoesAdicionaisFisco)) linhas.Add("Inf. fisco: " + m.InformacoesAdicionaisFisco);

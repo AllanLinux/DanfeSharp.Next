@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Linq;
 using DanfeSharp.Next.Modelo;
 
 namespace DanfeSharp.Next.Blocos
@@ -41,15 +40,7 @@ namespace DanfeSharp.Next.Blocos
         /// Soma dos valores totais comerciais dos itens (NT 2026.010 item 4.11): vProdFinalTot ou, sem ele, a soma dos itens
         /// quando algum tiver o valor final. Sem valores finais, é o vProd da nota.
         /// </summary>
-        private double? TotalProdutos()
-        {
-            var m = ViewModel.CalculoImposto;
-            if (m.ValorTotalProdutosFinal.HasValue) return m.ValorTotalProdutosFinal;
-
-            return ViewModel.Produtos.Any(p => p.ValorTotalFinal.HasValue)
-                ? Math.Round(ViewModel.Produtos.Sum(p => p.ValorTotalFinal ?? p.ValorTotal), 2)
-                : m.ValorTotalProdutos;
-        }
+        private double? TotalProdutos() => ViewModel.CalculoImposto.TotalProdutosImpresso(ViewModel.Produtos);
 
         public override PosicaoBloco Posicao => PosicaoBloco.Topo;
         public override string Cabecalho => "Total dos produtos e total da nota";

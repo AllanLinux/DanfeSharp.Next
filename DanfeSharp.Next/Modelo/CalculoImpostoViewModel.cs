@@ -1,4 +1,8 @@
-﻿namespace DanfeSharp.Next.Modelo
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace DanfeSharp.Next.Modelo
 {
     public class CalculoImpostoViewModel
     {
@@ -260,6 +264,18 @@
         /// Valor total final das outras despesas acessórias. Tag vOutroFinalTot - W01j
         /// </summary>
         public double? OutrasDespesasFinal { get; set; }
+
+        /// <summary>
+        /// Total dos produtos impresso: o final informado, ou a soma dos itens quando algum deles tem o valor final, ou vProd.
+        /// </summary>
+        internal double? TotalProdutosImpresso(IEnumerable<ProdutoViewModel> produtos)
+        {
+            if (ValorTotalProdutosFinal.HasValue) return ValorTotalProdutosFinal;
+
+            return produtos.Any(p => p.ValorTotalFinal.HasValue)
+                ? Math.Round(produtos.Sum(p => p.ValorTotalFinal ?? p.ValorTotal), 2)
+                : ValorTotalProdutos;
+        }
 
         #endregion
 

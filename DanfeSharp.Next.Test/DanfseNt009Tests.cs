@@ -47,8 +47,8 @@ namespace DanfeSharp.Next.Test
             Assert.AreEqual("NFS-e regular", m.Finalidade);
             // CST e cClassTrib direto no trib (item 2.16)
             Assert.AreEqual("000 / 000001", m.CstClassificacaoTributaria);
-            // vAjusteBCISSQN (40.000,00) + vCalcAjusteBCIBSCBS (500,00) (item 2.3)
-            Assert.AreEqual(40500, m.TotalDeducoesReducoes);
+            // Só vAjusteBCISSQN: o vCalcAjusteBCIBSCBS (500,00) ajusta a base do IBS/CBS, não a do ISSQN (NT 008 v1.03.01)
+            Assert.AreEqual(40000, m.TotalDeducoesReducoes);
             // desconto incondicionado + vCalcAjusteBCIBSCBS + ISSQN + PIS + COFINS
             Assert.AreEqual(8880, m.ExclusoesReducoesBaseCalculo);
         }

@@ -102,9 +102,36 @@ namespace DanfeSharp.Next.NFCe
         public String InformacoesAdicionaisFisco { get; set; }
 
         /// <summary>
-        /// Valor dos acréscimos: frete, seguro e outras despesas.
+        /// Valor dos acréscimos: frete, seguro e outras despesas, com os valores finais (IBS, CBS e IS incluídos) quando informados.
         /// </summary>
-        public double Acrescimos => CalculoImposto.ValorFrete + CalculoImposto.ValorSeguro + CalculoImposto.OutrasDespesas;
+        public double Acrescimos => (CalculoImposto.ValorFreteFinal ?? CalculoImposto.ValorFrete)
+            + (CalculoImposto.ValorSeguroFinal ?? CalculoImposto.ValorSeguro)
+            + (CalculoImposto.OutrasDespesasFinal ?? CalculoImposto.OutrasDespesas);
+
+        /// <summary>
+        /// Desconto total, com o valor final quando informado (Manual do DANFE NFC-e 6.1, item 3.1.3).
+        /// </summary>
+        public double Desconto => CalculoImposto.DescontoFinal ?? CalculoImposto.Desconto;
+
+        /// <summary>
+        /// "Valor total R$": total final dos produtos quando informado, senão a soma dos itens quando algum deles tem o
+        /// valor final, senão vProd (Manual do DANFE NFC-e 6.1, item 3.1.3).
+        /// </summary>
+        public double? ValorTotalItens => CalculoImposto.TotalProdutosImpresso(Produtos);
+
+        /// <summary>
+        /// Verdadeiro quando o XML comprova que o IBS, a CBS e o IS estão no valor a pagar: vNFTot informado e não menor que
+        /// vNF mais os tributos. No período de testes de 2026, por exemplo, os tributos são destacados sem serem cobrados.
+        /// </summary>
+        public bool TributosIncluidosNoValorAPagar
+        {
+            get
+            {
+                var c = CalculoImposto;
+                double tributos = (c.ValorCbs ?? 0) + (c.ValorIbs ?? (c.ValorIbsUf ?? 0) + (c.ValorIbsMunicipio ?? 0)) + (c.ValorImpostoSeletivo ?? 0);
+                return c.ValorTotalNotaComIbsCbsIs > 0 && tributos > 0 && c.ValorTotalNotaComIbsCbsIs.Value >= c.ValorTotalNota + tributos - 0.005;
+            }
+        }
 
         public bool IsHomologacao => TipoAmbiente == 2;
         public bool IsContingencia => TipoEmissao == FormaEmissao.ContingenciaOffLineNFCe;

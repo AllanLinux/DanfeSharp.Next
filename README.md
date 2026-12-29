@@ -15,10 +15,10 @@ distribuído como o pacote `DanfeSharp.Next`. Os PDFs são escritos com a biblio
 | Documento | Classe | Observações |
 |---|---|---|
 | DANFE da NF-e (modelo 55) | `DanfeSharp.Next.Danfe` | Retrato e paisagem. Leiaute da Reforma Tributária (NT 2026.010) em todas as notas, com QR Code quando informado; o leiaute anterior fica disponível por opção |
-| DANFE NFC-e (modelo 65) | `DanfeSharp.Next.NFCe.Danfce` | Bobina de 80 mm ou 58 mm, com QR Code. Aceita NFC-e em contingência offline, ainda sem protocolo |
+| DANFE NFC-e (modelo 65) | `DanfeSharp.Next.NFCe.Danfce` | Bobina de 80 mm ou 58 mm, com QR Code e o bloco de tributos informativos do Manual 6.1. Aceita NFC-e em contingência offline, ainda sem protocolo |
 | Eventos da NF-e e da NFC-e | `DanfeSharp.Next.Eventos.DocumentoEvento` | Carta de correção (CC-e), cancelamento, cancelamento por substituição e demais eventos |
 | DACTE do CT-e 4.00 (modelo 57) | `DanfeSharp.Next.CTe.Dacte` | Com QR Code, IBS e CBS quando informados e documentos originários em várias folhas |
-| DANFSe da NFS-e Nacional | `DanfeSharp.Next.NFSe.Danfse` | Leiaute v2.0 do Sistema Nacional NFS-e, com QR Code e os quadros de ISSQN, tributos federais e IBS/CBS |
+| DANFSe da NFS-e Nacional | `DanfeSharp.Next.NFSe.Danfse` | DANFSe v2.1 e DANFSe Especial v1.0 (NT 008 v1.03.01), com QR Code e os quadros de ISSQN, tributos federais, IBS/CBS e Simples Nacional |
 
 ## Instalação
 
@@ -308,6 +308,15 @@ using (var danfce = new Danfce(modelo))
 O documento sai em uma única página contínua, na largura da bobina, pronta para impressoras térmicas. O XML pode ser a
 NFC-e autorizada (`nfeProc`) ou a NFC-e emitida em contingência offline (`NFe`, ainda sem protocolo).
 
+Com a Reforma Tributária (Manual de Especificações Técnicas do DANFE NFC-e 6.1):
+
+- O **Valor a Pagar** é o `vNFTot` quando informado; senão, o `vNF`.
+- Os preços dos itens, o desconto e os acréscimos usam os valores finais, com IBS, CBS e IS (`vUnComFinal`, `vProdFinal` e
+  demais campos da NT 2026.012). Enquanto o XML não os trouxer, informe o preço de gôndola no modelo, em
+  `ValorUnitarioFinal` e `ValorTotalFinal` de cada produto. A biblioteca não estima esses valores.
+- O bloco **Tributos meramente informativos** vem depois das formas de pagamento, com os totais de CBS, IBS, IS e da
+  monofasia que estiverem no XML. A frase "Já incluídos no valor a pagar" só sai quando o `vNFTot` comprova isso.
+
 ### Carta de correção, cancelamento e outros eventos
 
 ```csharp
@@ -358,19 +367,33 @@ using (var danfse = new Danfse(modelo))
 }
 ```
 
-O XML deve ser a NFS-e gerada pelo Sistema Nacional NFS-e (`NFSe`, com a DPS dentro). O leiaute segue a DANFSe v2.0
-oficial: grade de 4 colunas, QR Code de consulta pública e os quadros de prestador, tomador, destinatário, intermediário,
-serviço, ISSQN, tributos federais, IBS/CBS e valor total. Os nomes dos municípios vêm da tabela do IBGE embutida na
-biblioteca, pois a NFS-e informa só o código. NFS-e de padrões municipais (ABRASF e outros) não são suportadas.
+O XML deve ser a NFS-e gerada pelo Sistema Nacional NFS-e (`NFSe`, com a DPS dentro). O leiaute segue a NT 008
+v1.03.01: grade de 4 colunas, QR Code de consulta pública e os quadros de prestador, tomador, destinatário, intermediário,
+serviço, ISSQN, tributos federais, IBS/CBS, Simples Nacional e valor total. Os nomes dos municípios vêm da tabela do IBGE
+embutida na biblioteca, pois a NFS-e informa só o código. NFS-e de padrões municipais (ABRASF e outros) não são suportadas.
+
+O modelo é escolhido pelo código de tributação nacional (`cTribNac`):
+
+| Código | Modelo |
+| --- | --- |
+| Lista de serviços e 99.01 | DANFSe v2.1 |
+| 99.02 (bens imateriais), 99.03 (bens imóveis), 99.04 (bens móveis) e 99.05 (condomínios) | DANFSe Especial v1.0, sem o quadro do ISSQN e com os quadros de imóveis, bens móveis e condomínios |
+
+Para forçar um deles, altere `modelo.Especial` antes de gerar.
 
 Como a DANFSe é preenchida:
 
 - Todos os valores, alíquotas e bases vêm do XML: os da DPS, informados pelo emitente, e os da NFS-e, calculados pelo
   Sistema Nacional. A biblioteca não tem alíquotas no código, então um XML antigo é impresso exatamente como foi
   emitido, mesmo que as alíquotas mudem depois.
-- Só dois valores são calculados, para exibição, pelas fórmulas da NT 008: **Exclusões e Reduções da Base de Cálculo**
-  (desconto incondicionado + reembolso/repasse/ressarcimento + ISSQN + PIS + COFINS) e **Total do IBS/CBS** (IBS mais
-  CBS).
+- Só alguns totais são calculados, para exibição, pelas fórmulas da NT 008: **Total de Ajustes (Deduções/Reduções)** do
+  ISSQN (`vAjusteBCISSQN` + `vCalcAjusteBCISSQN`), **Ajustes da Base de Cálculo** do IBS/CBS (desconto incondicionado +
+  ajustes calculados + ISSQN + PIS + COFINS + ajuste de comércio exterior, sem o sinal), **Contribuições Sociais -
+  Retidas** (com PIS e COFINS quando `tpRetPisCofins` = 1) e **Total do IBS/CBS** (IBS mais CBS).
+- O quadro **Simples Nacional** e o código da atividade só aparecem quando a nota traz esses dados.
+- A DANFSe tem sempre uma página. Quando o conteúdo não cabe, a biblioteca retira o canhoto, aproxima as linhas, reduz a
+  descrição do serviço e, por último, suprime as linhas de endereço e e-mail, como a NT 008 permite. Nas informações
+  complementares, só o texto do contribuinte é abreviado.
 - A linha do **Benefício Municipal** no quadro do ISSQN só aparece quando a nota tem benefício municipal (`tpBM` ou o
   grupo `BM` da DPS) ou deduções da base, como na DANFSe oficial.
 - Valores longos, como endereços, continuam nas linhas de baixo (até 3) e empurram o restante da página, como na

@@ -66,18 +66,18 @@ namespace DanfeSharp.Next.Test
             Assert.AreEqual("NFS-e Gerada", m.Situacao);
             Assert.AreEqual("NFS-e regular", m.Finalidade);
             Assert.AreEqual("Rio de Janeiro - RJ", m.MunicipioEmissor);
-            Assert.AreEqual("https://www.nfse.gov.br/ConsultaPublica?tpc=1&chave=" + m.ChaveAcesso, m.QrCode);
+            Assert.AreEqual("https://www.nfse.gov.br/ConsultaPublica/?tpc=1&chave=" + m.ChaveAcesso, m.QrCode);
 
             Assert.AreEqual("12.345.678/0001-95", m.Prestador.Documento);
             Assert.AreEqual("ENERGIA EXEMPLO S A", m.Prestador.Nome);
             Assert.AreEqual("Rio de Janeiro / RJ", m.Prestador.Municipio);
-            Assert.AreEqual("33.04557 / 20.080-002", m.Prestador.CodigoIbgeCep);
+            Assert.AreEqual("3304557 / 20.080-002", m.Prestador.CodigoIbgeCep);
             Assert.AreEqual("AVENIDA EXEMPLO, 168, CENTRO", m.Prestador.Endereco);
             Assert.AreEqual("Não optante", m.Prestador.SimplesNacional);
             Assert.IsNull(m.Prestador.Telefone);
 
             Assert.AreEqual("Rio de Janeiro / RJ", m.Tomador.Municipio);
-            Assert.AreEqual("33.04557 / 23.075-570", m.Tomador.CodigoIbgeCep);
+            Assert.AreEqual("3304557 / 23.075-570", m.Tomador.CodigoIbgeCep);
             Assert.IsNull(m.Destinatario);
             Assert.IsNull(m.Intermediario);
 
@@ -110,7 +110,7 @@ namespace DanfeSharp.Next.Test
             Assert.AreEqual(185.40, m.ValorServico);
             Assert.AreEqual(185.40, m.ValorLiquido);
             Assert.AreEqual(185.40, m.ValorLiquidoComIbsCbs);
-            StringAssert.Contains(m.InformacoesComplementares, "Federais: R$ 17,15; Estaduais: R$ 0,00; Municipais: R$ 9,27;");
+            StringAssert.Contains(m.InformacoesComplementares, "Federais: R$ 17,15; Estaduais: R$ 0,00; Municipais: R$ 9,27");
         }
 
         [TestMethod]
@@ -378,23 +378,24 @@ namespace DanfeSharp.Next.Test
         }
 
         [TestMethod]
-        public void SemGrupoIbsCbs_ComoNoSite()
+        public void SemGrupoIbsCbs_ValorComIbsCbsEhOLiquido()
         {
-            // Nota sem o grupo IBS/CBS (nota de Serra): exclusões somadas, barras mantidas e totais zerados.
+            // Nota sem o grupo IBS/CBS: ajustes somados, barras mantidas, total com traço e valor final igual ao líquido
+            // (NT 008 v1.03.01, item 2.4.5 e nota 14).
             var m = LerAlterado("nfse_ibscbs.xml", "<IBSCBS>", "<IBSCBSAusente>", "</IBSCBS>", "</IBSCBSAusente>");
 
             Assert.IsTrue(m.ExclusoesReducoesBaseCalculo > 0);
             Assert.IsNull(m.BaseCalculoIbsCbs);
             Assert.AreEqual("- / -", m.CstClassificacaoTributaria);
             Assert.AreEqual("- / - / - / -", m.IndicadorOperacaoIncidencia);
-            Assert.AreEqual(0, m.TotalIbsCbs);
-            Assert.AreEqual(0, m.ValorLiquidoComIbsCbs);
+            Assert.IsNull(m.TotalIbsCbs);
+            Assert.AreEqual(185.40, m.ValorLiquidoComIbsCbs);
         }
 
         [TestMethod]
         public void InformacoesComplementares_SoComTotais_PrimeiraLinhaEmBranco()
         {
-            StringAssert.StartsWith(Ler("nfse_ibscbs.xml").InformacoesComplementares, "\nTotais aproximados");
+            StringAssert.StartsWith(Ler("nfse_ibscbs.xml").InformacoesComplementares, "\nTotais Aproximados dos Tributos cfe. Lei nº 12.741/2012: ");
         }
 
         [TestMethod]
