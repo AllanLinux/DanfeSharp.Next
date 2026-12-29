@@ -227,6 +227,23 @@ ser trocada em `modelo.Orientacao`.
 | `ExibirBlocoLocalEntrega` | `true` | Exibe o quadro do local de entrega, quando houver |
 | `ExibirBlocoLocalRetirada` | `true` | Exibe o quadro do local de retirada, quando houver |
 
+#### Preço comercial no DANFE (NT 2026.010 v1.10)
+
+O DANFE deve mostrar o preço comercial, já com IBS, CBS e IS, nos valores dos itens e nos totais. Os campos do XML para
+isso são os da NT 2026.012 (`vUnComFinal`, `vProdFinal` e os totais), com produção prevista para 15/03/2027. Quando o
+XML os traz, a biblioteca os imprime. Antes disso, ela não calcula o preço: imprime `vUnCom`, `vProd`, `vFrete`, `vSeg`,
+`vDesc` e `vOutro`, a não ser que quem gera o DANFE informe os valores praticados:
+
+```csharp
+modelo.Produtos[0].ValorUnitarioFinal = 11.05;
+modelo.Produtos[0].ValorTotalFinal = 110.50;
+modelo.CalculoImposto.ValorFreteFinal = 22.10; // também ValorSeguroFinal, DescontoFinal e OutrasDespesasFinal
+```
+
+O total dos produtos passa a ser a soma dos itens, ou `ValorTotalProdutosFinal` quando informado. O valor total da nota é
+o `vNFTot` (`ValorTotalNotaComIbsCbsIs`) quando informado, senão o `vNF`. O leiaute anterior continua com os valores do
+XML.
+
 O modelo também pode ser montado sem XML, preenchendo `DanfeViewModel`, `EmpresaViewModel`, `ProdutoViewModel` e as
 demais classes do namespace `DanfeSharp.Next.Modelo`.
 

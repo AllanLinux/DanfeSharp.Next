@@ -283,6 +283,17 @@ namespace DanfeSharp.Next.Esquemas.NFe
         public double qCom { get; set; }
         public double vUnCom { get; set; }
         public double vProd { get; set; }
+
+        /// <summary>
+        /// Valor unitário final do produto, com IBS, CBS e IS - I11e (NT 2026.012)
+        /// </summary>
+        public double? vUnComFinal { get; set; }
+
+        /// <summary>
+        /// Valor final do produto, com IBS, CBS e IS - I11f (NT 2026.012)
+        /// </summary>
+        public double? vProdFinal { get; set; }
+
         public string cEANTrib { get; set; }
         public string uTrib { get; set; }
         public string qTrib { get; set; }
@@ -597,6 +608,35 @@ namespace DanfeSharp.Next.Esquemas.NFe
 
 
         public double? vTotTrib { get; set; }
+
+        #region Valores finais, com IBS, CBS e IS (NT 2026.012)
+
+        /// <summary>
+        /// Valor total final dos produtos ou serviços - W01b
+        /// </summary>
+        public double? vProdFinalTot { get; set; }
+
+        /// <summary>
+        /// Valor total final do desconto - W01d
+        /// </summary>
+        public double? vDescFinalTot { get; set; }
+
+        /// <summary>
+        /// Valor total final do frete - W01f
+        /// </summary>
+        public double? vFreteFinalTot { get; set; }
+
+        /// <summary>
+        /// Valor total final do seguro - W01h
+        /// </summary>
+        public double? vSegFinalTot { get; set; }
+
+        /// <summary>
+        /// Valor total final das outras despesas acessórias - W01j
+        /// </summary>
+        public double? vOutroFinalTot { get; set; }
+
+        #endregion
 
         #region Campos exibidos no quadro "Total do ICMS/IPI" da NT 2026.010
 

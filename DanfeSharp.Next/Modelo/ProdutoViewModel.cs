@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 
 namespace DanfeSharp.Next.Modelo
 {
@@ -64,6 +65,20 @@ namespace DanfeSharp.Next.Modelo
         /// <para>Tag vProd</para>
         /// </summary>
         public double ValorTotal { get; set; }
+
+        /// <summary>
+        /// <para>Valor unitário final (preço comercial), já com IBS, CBS e IS. Tag vUnComFinal (NT 2026.012).</para>
+        /// <para>É o que o DANFE imprime em "VLR UNIT" (NT 2026.010 itens 4.3 e 4.8). Enquanto o XML não trouxer o campo,
+        /// quem gera o DANFE deve informar aqui o preço praticado; sem ele, é impresso o <see cref="ValorUnitario"/>.</para>
+        /// </summary>
+        public double? ValorUnitarioFinal { get; set; }
+
+        /// <summary>
+        /// <para>Valor total final (preço comercial), já com IBS, CBS e IS. Tag vProdFinal (NT 2026.012).</para>
+        /// <para>É o que o DANFE imprime em "VLR TOTAL" (NT 2026.010 item 4.9): quantidade comercial x valor unitário final.
+        /// Sem ele, é impresso o <see cref="ValorTotal"/>.</para>
+        /// </summary>
+        public double? ValorTotalFinal { get; set; }
 
         /// <summary>
         /// <para>Valor da BC do ICMS</para>
@@ -207,9 +222,32 @@ namespace DanfeSharp.Next.Modelo
         public double? ValorIs { get; set; }
 
         /// <summary>
+        /// <para>Alíquota específica do Imposto Seletivo, em reais por unidade tributável (ad rem)</para>
+        /// <para>Tag adRemIS - UB07, ou pISEspec</para>
+        /// </summary>
+        public double? AliquotaEspecificaIs { get; set; }
+
+        /// <summary>
+        /// <para>Unidade tributável do Imposto Seletivo</para>
+        /// <para>Tag uTrib - UB09</para>
+        /// </summary>
+        public String UnidadeTributavelIs { get; set; }
+
+        /// <summary>
+        /// <para>Quantidade tributável do Imposto Seletivo</para>
+        /// <para>Tag qTrib - UB10</para>
+        /// </summary>
+        public double? QuantidadeTributavelIs { get; set; }
+
+        /// <summary>
+        /// Parcelas do IBS e da CBS monofásicos do item (grupo gIBSCBSMono - UB84).
+        /// </summary>
+        public List<TributoMonofasicoViewModel> TributosMonofasicos { get; set; } = new List<TributoMonofasicoViewModel>();
+
+        /// <summary>
         /// Verdadeiro quando o item possui informações de IBS, CBS ou IS.
         /// </summary>
-        public bool PossuiIbsCbsIs => !String.IsNullOrWhiteSpace(ClassificacaoTributaria) || BaseIbsCbs.HasValue || ValorIs.HasValue;
+        public bool PossuiIbsCbsIs => !String.IsNullOrWhiteSpace(ClassificacaoTributaria) || BaseIbsCbs.HasValue || ValorIs.HasValue || TributosMonofasicos?.Count > 0;
 
         #endregion
 

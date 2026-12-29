@@ -277,6 +277,11 @@ namespace DanfeSharp.Next.Modelo
                 ValorCofins = i.vCOFINS,
                 OutrasDespesas = i.vOutro,
                 ValorTotalNota = i.vNF,
+                ValorTotalProdutosFinal = i.vProdFinalTot,
+                ValorFreteFinal = i.vFreteFinalTot,
+                ValorSeguroFinal = i.vSegFinalTot,
+                DescontoFinal = i.vDescFinalTot,
+                OutrasDespesasFinal = i.vOutroFinalTot,
                 vFCPUFDest = i.vFCPUFDest,
                 vICMSUFDest = i.vICMSUFDest,
                 vICMSUFRemet = i.vICMSUFRemet,
@@ -331,6 +336,8 @@ namespace DanfeSharp.Next.Modelo
             produto.Quantidade = det.prod.qCom;
             produto.ValorUnitario = det.prod.vUnCom;
             produto.ValorTotal = det.prod.vProd;
+            produto.ValorUnitarioFinal = det.prod.vUnComFinal;
+            produto.ValorTotalFinal = det.prod.vProdFinal;
             produto.InformacoesAdicionais = det.infAdProd;
 
             if (Double.TryParse(det.prod.vDesc, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double vDesc))
@@ -387,17 +394,81 @@ namespace DanfeSharp.Next.Modelo
                         produto.AliquotaCbs = g.gCBS?.AliquotaDanfe;
                         produto.ValorCbs = g.gCBS?.vCBS;
                     }
+
+                    ExtrairMonofasia(produto.TributosMonofasicos, ibsCbs.gIBSCBSMono);
                 }
 
                 if (imposto.IS != null)
                 {
-                    produto.BaseIs = imposto.IS.vBCIS;
-                    produto.AliquotaIs = imposto.IS.pIS;
-                    produto.ValorIs = imposto.IS.vIS;
+                    var valoresIs = imposto.IS.Valores;
+                    produto.BaseIs = valoresIs.vBCIS;
+                    produto.AliquotaIs = valoresIs.pIS;
+                    produto.AliquotaEspecificaIs = valoresIs.adRemIS;
+                    produto.UnidadeTributavelIs = valoresIs.uTrib;
+                    produto.QuantidadeTributavelIs = valoresIs.qTrib;
+                    produto.ValorIs = valoresIs.vIS;
                 }
             }
 
             return produto;
+        }
+
+        /// <summary>
+        /// Extrai as parcelas monofásicas do IBS e da CBS do item (NT 2026.010 item 4.4). Parcelas zeradas, enviadas por
+        /// padrão por alguns emissores, não se aplicam à operação e são ignoradas.
+        /// </summary>
+        private static void ExtrairMonofasia(List<TributoMonofasicoViewModel> tributos, GrupoIBSCBSMono mono)
+        {
+            if (mono == null) return;
+
+            void Adicionar(String tributo, String parcela, double? baseCalculo, double? aliquota, double? valor, bool adRem)
+            {
+                if (!(baseCalculo > 0) && !(valor > 0)) return;
+                tributos.Add(new TributoMonofasicoViewModel { Tributo = tributo, Parcela = parcela, BaseCalculo = baseCalculo, Aliquota = aliquota, Valor = valor, AdRem = adRem });
+            }
+
+            void AdRem(GrupoMonofasia g, bool ibs)
+            {
+                if (g == null) return;
+                String t = ibs ? "IBS" : "CBS";
+                var p = g.gMonoPadrao;
+                var r = g.gMonoReten;
+                var a = g.gMonoRet;
+                var d = g.gpBioDiferenca;
+                if (p != null) Adicionar(t, "MONO", p.qBCMono, ibs ? p.adRemIBS : p.adRemCBS, ibs ? p.vIBSMono : p.vCBSMono, true);
+                if (r != null) Adicionar(t, "MONO RETEN", r.qBCMonoReten, ibs ? r.adRemIBSReten : r.adRemCBSReten, ibs ? r.vIBSMonoReten : r.vCBSMonoReten, true);
+                if (a != null) Adicionar(t, "MONO RET ANT", a.qBCMonoRet, ibs ? a.adRemIBSRet : a.adRemCBSRet, ibs ? a.vIBSMonoRet : a.vCBSMonoRet, true);
+                if (d != null) Adicionar(t, "DIF BIO", d.qBCBioComb, null, ibs ? d.vIBSDiferenca : d.vCBSDiferenca, true);
+            }
+
+            void AdValorem(GrupoMonofasia g, bool ibs)
+            {
+                if (g == null) return;
+                String t = ibs ? "IBS" : "CBS";
+                var p = g.gMonoPadrao;
+                var r = g.gMonoReten;
+                var a = g.gMonoRet;
+                var d = g.gpBioDiferenca;
+                if (p != null && ibs)
+                {
+                    Adicionar("IBS UF", "MONO", p.vBCMono, p.pAliqMonoUF, p.vIBSMonoUF, false);
+                    Adicionar("IBS MUN", "MONO", p.vBCMono, p.pAliqMonoMun, p.vIBSMonoMun, false);
+                }
+                else if (p != null) Adicionar(t, "MONO", p.vBCMono, p.pAliqMonoCBS, p.vCBSMono, false);
+                if (r != null) Adicionar(t, "MONO RETEN", r.vBCMonoReten, r.pAliqMonoReten, ibs ? r.vIBSMonoReten : r.vCBSMonoReten, false);
+                if (a != null) Adicionar(t, "MONO RET ANT", null, null, ibs ? a.vIBSMonoRet : a.vCBSMonoRet, false);
+                // A diferença de mistura é sempre em quantidade de biocombustível (UB94a e UB104a).
+                if (d != null) Adicionar(t, "DIF BIO", d.qBCBioComb, null, ibs ? d.vIBSDiferenca : d.vCBSDiferenca, true);
+            }
+
+            // Leiaute anterior à NT 2025.002 v1.50: IBS e CBS no mesmo grupo, sempre ad rem.
+            AdRem(mono, true);
+            AdRem(mono, false);
+
+            AdRem(mono.gIBSMonoAdRem, true);
+            AdValorem(mono.gIBSMonoAdValorem, true);
+            AdRem(mono.gCBSMonoAdRem, false);
+            AdValorem(mono.gCBSMonoAdValorem, false);
         }
 
         public static DanfeViewModel CreateFromXml(ProcNFe procNfe)

@@ -25,6 +25,41 @@ namespace DanfeSharp.Next.Esquemas.NFe
         public string cClassTribIS { get; set; }
 
         /// <summary>
+        /// Grupo dos valores do IS - UB04 (NT 2026.013). Nos leiautes anteriores os campos ficam direto no grupo IS.
+        /// </summary>
+        public ValoresImpostoSeletivo gIS { get; set; }
+
+        public double? vBCIS { get; set; }
+        public double? pIS { get; set; }
+        public double? pISEspec { get; set; }
+        public double? adRemIS { get; set; }
+        public string uTrib { get; set; }
+        public double? qTrib { get; set; }
+        public double? vIS { get; set; }
+
+        /// <summary>
+        /// Valores do IS, no grupo gIS ou direto no grupo IS, conforme o leiaute do XML.
+        /// </summary>
+        [XmlIgnore]
+        public ValoresImpostoSeletivo Valores => gIS ?? new ValoresImpostoSeletivo
+        {
+            vBCIS = vBCIS,
+            pIS = pIS,
+            adRemIS = adRemIS ?? pISEspec,
+            uTrib = uTrib,
+            qTrib = qTrib,
+            vIS = vIS
+        };
+    }
+
+    /// <summary>
+    /// Valores do Imposto Seletivo do item - UB04
+    /// </summary>
+    [Serializable]
+    [XmlType(AnonymousType = true, Namespace = Namespaces.NFe)]
+    public partial class ValoresImpostoSeletivo
+    {
+        /// <summary>
         /// Valor da Base de Cálculo do IS - UB05
         /// </summary>
         public double? vBCIS { get; set; }
@@ -35,11 +70,18 @@ namespace DanfeSharp.Next.Esquemas.NFe
         public double? pIS { get; set; }
 
         /// <summary>
-        /// Alíquota específica por unidade de medida apropriada
+        /// Alíquota específica por unidade de medida (ad rem) - UB07
         /// </summary>
-        public double? pISEspec { get; set; }
+        public double? adRemIS { get; set; }
 
+        /// <summary>
+        /// Unidade de medida tributável - UB09
+        /// </summary>
         public string uTrib { get; set; }
+
+        /// <summary>
+        /// Quantidade tributável - UB10
+        /// </summary>
         public double? qTrib { get; set; }
 
         /// <summary>
@@ -69,6 +111,104 @@ namespace DanfeSharp.Next.Esquemas.NFe
         /// Grupo de informações do IBS e da CBS - UB15
         /// </summary>
         public GrupoIBSCBS gIBSCBS { get; set; }
+
+        /// <summary>
+        /// Grupo de informações do IBS e da CBS em operações com imposto monofásico - UB84
+        /// </summary>
+        public GrupoIBSCBSMono gIBSCBSMono { get; set; }
+    }
+
+    /// <summary>
+    /// IBS e CBS monofásicos do item - UB84. A partir da NT 2025.002 v1.50 os valores são separados por tributo e
+    /// modalidade (ad rem e ad valorem); antes dela, os grupos gMono* ficavam direto aqui, com o IBS e a CBS juntos.
+    /// </summary>
+    [Serializable]
+    [XmlType(AnonymousType = true, Namespace = Namespaces.NFe)]
+    public partial class GrupoIBSCBSMono : GrupoMonofasia
+    {
+        public GrupoMonofasia gIBSMonoAdRem { get; set; }
+        public GrupoMonofasia gIBSMonoAdValorem { get; set; }
+        public GrupoMonofasia gCBSMonoAdRem { get; set; }
+        public GrupoMonofasia gCBSMonoAdValorem { get; set; }
+    }
+
+    /// <summary>
+    /// Parcelas da tributação monofásica. Cada modalidade usa parte dos campos.
+    /// </summary>
+    [Serializable]
+    [XmlType(AnonymousType = true, Namespace = Namespaces.NFe)]
+    public partial class GrupoMonofasia
+    {
+        public MonofasiaPadrao gMonoPadrao { get; set; }
+        public MonofasiaRetencao gMonoReten { get; set; }
+        public MonofasiaRetida gMonoRet { get; set; }
+        public MonofasiaDiferenca gpBioDiferenca { get; set; }
+    }
+
+    /// <summary>
+    /// Tributação monofásica padrão - UB86, UB91, UB96 e UB101
+    /// </summary>
+    [Serializable]
+    [XmlType(AnonymousType = true, Namespace = Namespaces.NFe)]
+    public partial class MonofasiaPadrao
+    {
+        public double? qBCMono { get; set; }
+        public double? adRemIBS { get; set; }
+        public double? adRemCBS { get; set; }
+
+        public double? vBCMono { get; set; }
+        public double? pAliqMonoUF { get; set; }
+        public double? vIBSMonoUF { get; set; }
+        public double? pAliqMonoMun { get; set; }
+        public double? vIBSMonoMun { get; set; }
+        public double? pAliqMonoCBS { get; set; }
+
+        public double? vIBSMono { get; set; }
+        public double? vCBSMono { get; set; }
+    }
+
+    /// <summary>
+    /// Tributação monofásica sujeita à retenção - UB87, UB92, UB97 e UB102
+    /// </summary>
+    [Serializable]
+    [XmlType(AnonymousType = true, Namespace = Namespaces.NFe)]
+    public partial class MonofasiaRetencao
+    {
+        public double? qBCMonoReten { get; set; }
+        public double? adRemIBSReten { get; set; }
+        public double? adRemCBSReten { get; set; }
+
+        public double? vBCMonoReten { get; set; }
+        public double? pAliqMonoReten { get; set; }
+
+        public double? vIBSMonoReten { get; set; }
+        public double? vCBSMonoReten { get; set; }
+    }
+
+    /// <summary>
+    /// Tributação monofásica retida anteriormente - UB88, UB93, UB98 e UB103
+    /// </summary>
+    [Serializable]
+    [XmlType(AnonymousType = true, Namespace = Namespaces.NFe)]
+    public partial class MonofasiaRetida
+    {
+        public double? qBCMonoRet { get; set; }
+        public double? adRemIBSRet { get; set; }
+        public double? adRemCBSRet { get; set; }
+        public double? vIBSMonoRet { get; set; }
+        public double? vCBSMonoRet { get; set; }
+    }
+
+    /// <summary>
+    /// Mistura de EAC em percentual diferente do obrigatório - UB89, UB94, UB99 e UB104
+    /// </summary>
+    [Serializable]
+    [XmlType(AnonymousType = true, Namespace = Namespaces.NFe)]
+    public partial class MonofasiaDiferenca
+    {
+        public double? qBCBioComb { get; set; }
+        public double? vIBSDiferenca { get; set; }
+        public double? vCBSDiferenca { get; set; }
     }
 
     [Serializable]

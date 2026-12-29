@@ -179,6 +179,26 @@ namespace DanfeSharp.Next.Test
         }
 
         [TestMethod]
+        public void TabelaProdutos_SoIbsCbs_UmTributoPorLinha()
+        {
+            // Licença de software sem ICMS, IPI e IS: na grade, o CBS ficava sozinho à direita e os IBS à esquerda.
+            var xml = File.ReadAllText(Path.Combine(XmlDir, "v4_ReformaTributaria.xml"));
+            xml = System.Text.RegularExpressions.Regex.Replace(xml, "<ICMS>.*?</ICMS>", String.Empty, System.Text.RegularExpressions.RegexOptions.Singleline);
+            var model = DanfeViewModelCreator.CriarDeStringXml(xml);
+            var p = model.Produtos[0];
+            p.AliquotaIpi = p.AliquotaIs = null;
+            p.ValorIpi = p.ValorIs = null;
+            p.AliquotaCbs = 0.9; p.AliquotaIbsUf = 0.1; p.AliquotaIbsMunicipio = 0;
+            p.ValorCbs = 2899.52; p.ValorIbsUf = 322.17; p.ValorIbsMunicipio = 0;
+
+            var tabela = new TabelaProdutosServicos(model, CriarEstilo()).Tabela;
+            int n = tabela.Colunas.Count;
+
+            CollectionAssert.AreEqual(new[] { "CBS\t0,90%", "IBS UF\t0,10%", "IBS MUN\t0,00%" }, tabela.Linhas[0][n - 2].Split('\n'));
+            CollectionAssert.AreEqual(new[] { "CBS\t2.899,52", "IBS UF\t322,17", "IBS MUN\t0,00" }, tabela.Linhas[0][n - 1].Split('\n'));
+        }
+
+        [TestMethod]
         public void TabelaProdutos_SemGrupoIcms_NaoImprimeIcmsNemCst()
         {
             // Item de serviço (ISSQN), sem o grupo do ICMS no XML: a NT 2026.010 (item 4.4) não autoriza imprimir

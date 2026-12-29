@@ -197,6 +197,13 @@ namespace DanfeSharp.Next.Blocos
 
                 bool icms = p.PossuiIcms;
 
+                // Imposto Seletivo por unidade (ad rem), distinto do percentual quando os dois coexistem (item 4.5).
+                bool isAdRem = p.AliquotaEspecificaIs > 0;
+                bool isPercentual = !isAdRem || p.AliquotaIs > 0;
+                String rotuloIsAdRem = String.IsNullOrWhiteSpace(p.UnidadeTributavelIs) ? "IS AD REM" : $"IS ({p.UnidadeTributavelIs.Trim()})";
+
+                var mono = p.TributosMonofasicos ?? new List<TributoMonofasicoViewModel>();
+
                 var linha = new List<String>
                 {
                     descricao,
@@ -206,21 +213,26 @@ namespace DanfeSharp.Next.Blocos
                         new[] { String.IsNullOrWhiteSpace(p.OCst) ? null : $"{rotuloCst}{CelulaRotuloValor.SeparadorRotulo}{p.OCst.Replace(" ", "")}" },
                         new[] { $"CFOP{CelulaRotuloValor.SeparadorRotulo}{p.Cfop}" }),
                     $"{p.Quantidade.Formatar()}\n{cinza}{p.Unidade}",
-                    p.ValorUnitario.Formatar(),
-                    p.ValorTotal.Formatar(),
-                    LinhasTributos(
+                    // Preço comercial, já com IBS, CBS e IS (itens 4.8 e 4.9), quando informado.
+                    (p.ValorUnitarioFinal ?? p.ValorUnitario).Formatar(),
+                    (p.ValorTotalFinal ?? p.ValorTotal).Formatar(),
+                    Juntar(LinhasTributos(
                         new[] { Tributo("ICMS", icms ? p.BaseIcms : (double?)null) },
                         new[] { Tributo("IBS / CBS", p.BaseIbsCbs) },
-                        new[] { Tributo("IS", p.BaseIs) },
+                        new[] { Tributo("IS", isPercentual ? p.BaseIs : null) },
                         new[] { Tributo("IPI", p.BaseIpi) }),
-                    GradeTributos(
+                        BasesMonofasicas(mono).Concat(new[] { isAdRem ? Quantidade(rotuloIsAdRem, p.QuantidadeTributavelIs) : null })),
+                    Juntar(GradeTributos(
                         Tributo("ICMS", icms ? p.AliquotaIcms : (double?)null, "%"), Tributo("CBS", p.AliquotaCbs, "%"),
                         Tributo("IBS UF", p.AliquotaIbsUf, "%"), Tributo("IPI", p.AliquotaIpi, "%"),
-                        Tributo("IBS MUN", p.AliquotaIbsMunicipio, "%"), Tributo("IS", p.AliquotaIs, "%")),
-                    GradeTributos(
+                        Tributo("IBS MUN", p.AliquotaIbsMunicipio, "%"), Tributo("IS", isPercentual ? p.AliquotaIs : null, "%")),
+                        mono.Select(t => t.AdRem ? TributoPorUnidade(t.Nome, t.Aliquota) : Tributo(t.Nome, t.Aliquota, "%"))
+                            .Concat(new[] { isAdRem ? TributoPorUnidade(rotuloIsAdRem, p.AliquotaEspecificaIs) : null })),
+                    Juntar(GradeTributos(
                         Tributo("ICMS", icms ? p.ValorIcms : (double?)null), Tributo("CBS", p.ValorCbs),
                         Tributo("IBS UF", p.ValorIbsUf), Tributo("IPI", p.ValorIpi),
-                        Tributo("IBS MUN", p.ValorIbsMunicipio), Tributo("IS", p.ValorIs))
+                        Tributo("IBS MUN", p.ValorIbsMunicipio), Tributo("IS", p.ValorIs)),
+                        mono.Select(t => Tributo(t.Nome, t.Valor)))
                 };
 
                 Tabela.AdicionarLinha(linha);
@@ -233,16 +245,53 @@ namespace DanfeSharp.Next.Blocos
         }
 
         /// <summary>
+        /// Alíquota ad rem, em reais por unidade de medida: nunca com o símbolo de percentual (itens 4.4 e 4.5).
+        /// </summary>
+        private static String TributoPorUnidade(String nome, double? valor)
+        {
+            return valor.HasValue ? $"{nome}{CelulaRotuloValor.SeparadorRotulo}R$ {valor.Formatar()}" : null;
+        }
+
+        private static String Quantidade(String nome, double? valor)
+        {
+            return valor.HasValue ? $"{nome}{CelulaRotuloValor.SeparadorRotulo}{valor.Formatar(Formatador.FormatoNumero)}" : null;
+        }
+
+        /// <summary>
+        /// Bases da tributação monofásica: quantidade no ad rem e valor no ad valorem (item 4.4). O IBS e a CBS com a mesma
+        /// base ficam numa linha só, como no "IBS / CBS" dos modelos.
+        /// </summary>
+        private static IEnumerable<String> BasesMonofasicas(IEnumerable<TributoMonofasicoViewModel> tributos)
+        {
+            return tributos.Where(t => t.BaseCalculo.HasValue)
+                .GroupBy(t => new { t.Parcela, t.AdRem, t.BaseCalculo })
+                .Select(g =>
+                {
+                    String nome = String.Join(" / ", g.Select(t => t.Tributo.Split(' ')[0]).Distinct()) + " " + g.Key.Parcela;
+                    return g.Key.AdRem ? Quantidade(nome, g.Key.BaseCalculo) : Tributo(nome, g.Key.BaseCalculo);
+                });
+        }
+
+        private static String Juntar(String linhas, IEnumerable<String> outras)
+        {
+            return String.Join("\n", new[] { linhas }.Concat(outras).Where(l => !String.IsNullOrEmpty(l)));
+        }
+
+        /// <summary>
         /// Grade de alíquotas ou valores dos modelos da NT 2026.010: ICMS | CBS, IBS UF | IPI e IBS MUN | IS.
-        /// Sem IBS, CBS e IS no item, a segunda coluna da grade ficaria só com o IPI, deslocado em relação ao ICMS;
-        /// nesse caso os dois ficam um abaixo do outro, alinhados como na coluna das bases de cálculo.
+        /// Quando faltam tributos, a grade deixa pares soltos, deslocados entre as colunas (sem ICMS, IPI e IS, o CBS
+        /// ficaria sozinho à direita e os IBS à esquerda). Se um tributo por linha não ocupar mais linhas que a grade,
+        /// eles ficam um abaixo do outro, alinhados como na coluna das bases de cálculo.
         /// </summary>
         private static String GradeTributos(String icms, String cbs, String ibsUf, String ipi, String ibsMun, String @is)
         {
-            if (cbs == null && ibsUf == null && ibsMun == null && @is == null)
-                return LinhasTributos(new[] { icms }, new[] { ipi });
+            var grade = new[] { new[] { icms, cbs }, new[] { ibsUf, ipi }, new[] { ibsMun, @is } };
+            var presentes = grade.SelectMany(g => g).Where(t => t != null).ToArray();
 
-            return LinhasTributos(new[] { icms, cbs }, new[] { ibsUf, ipi }, new[] { ibsMun, @is });
+            if (presentes.Length <= grade.Count(g => g.Any(t => t != null)))
+                return LinhasTributos(presentes.Select(t => new[] { t }).ToArray());
+
+            return LinhasTributos(grade);
         }
 
         /// <summary>

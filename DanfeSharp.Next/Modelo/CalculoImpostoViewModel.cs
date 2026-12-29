@@ -220,8 +220,48 @@
         /// <summary>
         /// <para>Valor total da NF-e com IBS, CBS e IS</para>
         /// <para>Tag vNFTot</para>
+        /// <para>Quando informado, é o "Valor total da nota" do DANFE (NT 2026.010 item 4.11). Se o XML não tiver o campo,
+        /// quem gera o DANFE pode informar aqui o valor efetivamente cobrado.</para>
         /// </summary>
         public double? ValorTotalNotaComIbsCbsIs { get; set; }
+
+        /// <summary>
+        /// Valor total da nota impresso no leiaute da NT 2026.010: vNFTot quando informado, senão vNF.
+        /// </summary>
+        public double ValorFinalNota => ValorTotalNotaComIbsCbsIs > 0 ? ValorTotalNotaComIbsCbsIs.Value : ValorTotalNota;
+
+        #region Valores finais, com IBS, CBS e IS (NT 2026.010 itens 4.10 e 4.11)
+
+        // Impressos no leiaute da NT 2026.010 no lugar de vProd, vFrete, vSeg, vDesc e vOutro. Vêm dos campos da
+        // NT 2026.012; enquanto o XML não os trouxer, quem gera o DANFE deve informar os valores praticados.
+
+        /// <summary>
+        /// <para>Valor total final dos produtos. Tag vProdFinalTot - W01b</para>
+        /// <para>Se não for informado e algum item tiver o valor final, o DANFE imprime a soma dos itens.</para>
+        /// </summary>
+        public double? ValorTotalProdutosFinal { get; set; }
+
+        /// <summary>
+        /// Valor total final do frete. Tag vFreteFinalTot - W01f
+        /// </summary>
+        public double? ValorFreteFinal { get; set; }
+
+        /// <summary>
+        /// Valor total final do seguro. Tag vSegFinalTot - W01h
+        /// </summary>
+        public double? ValorSeguroFinal { get; set; }
+
+        /// <summary>
+        /// Valor total final do desconto. Tag vDescFinalTot - W01d
+        /// </summary>
+        public double? DescontoFinal { get; set; }
+
+        /// <summary>
+        /// Valor total final das outras despesas acessórias. Tag vOutroFinalTot - W01j
+        /// </summary>
+        public double? OutrasDespesasFinal { get; set; }
+
+        #endregion
 
         /// <summary>
         /// Verdadeiro quando há algum total de IBS, CBS ou IS.
