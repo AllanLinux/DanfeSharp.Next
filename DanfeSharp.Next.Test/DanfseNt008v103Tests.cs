@@ -134,6 +134,32 @@ namespace DanfeSharp.Next.Test
         }
 
         [TestMethod]
+        public void DestinatarioProprioTomador_IndDestNaRaizDaDps()
+        {
+            // XSD 1.02: indDest = 0 depois do tomador, sem o grupo dest
+            var m = Ler(Xml("<indDest>1</indDest><dest>.*?</dest>", "<indDest>0</indDest>"));
+            Assert.IsTrue(m.DestinatarioProprioTomador);
+            Assert.IsNull(m.Destinatario);
+            Gerar(m, "v21_destinatario_proprio_tomador.pdf");
+        }
+
+        [TestMethod]
+        public void DestinatarioProprioTomador_IndDestNoGrupoIbsCbs()
+        {
+            var m = Ler(Xml("<indDest>1</indDest><dest>.*?</dest>", "", "<tpEnteGov>2</tpEnteGov>", "<tpEnteGov>2</tpEnteGov><indDest>0</indDest>"));
+            Assert.IsTrue(m.DestinatarioProprioTomador);
+        }
+
+        [TestMethod]
+        public void DestinatarioNoExterior_TelefoneSemMascaraBrasileira()
+        {
+            var m = Ler(Xml("<dest>.*?</dest>", "<dest><NIF>US-1</NIF><xNome>EMPRESA TESTE INC</xNome><end><endExt><cPais>US</cPais><cEndPost>62704</cEndPost>"
+                + "<xCidade>Springfield</xCidade><xEstProvReg>Illinois</xEstProvReg></endExt><xLgr>STREET</xLgr><nro>1</nro><xBairro>DOWNTOWN</xBairro></end><fone>12175550104</fone></dest>"));
+            Assert.AreEqual("12175550104", m.Destinatario.Telefone);
+            Assert.AreEqual("(21) 3000-4004", m.Prestador.Telefone);
+        }
+
+        [TestMethod]
         public void TotaisAproximados_SemValores_SaemComTraco()
         {
             var m = Ler(Xml("<totTrib>.*?</totTrib>", "<totTrib><indTotTrib>0</indTotTrib></totTrib>"));

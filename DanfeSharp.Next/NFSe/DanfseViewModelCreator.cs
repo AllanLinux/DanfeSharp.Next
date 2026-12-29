@@ -64,9 +64,9 @@ namespace DanfeSharp.Next.NFSe
             var chave = inf.Id != null && inf.Id.StartsWith("NFS") ? inf.Id.Substring(3) : inf.Id;
             var ibsCbsDps = dps.IBSCBS;
 
-            // NT 009 (XSD release 1): indDest fica no grupo IBSCBS da DPS. 0 = o destinatário é o próprio tomador/adquirente;
-            // nesse caso a DANFSe leva só a frase da NT 008 (item 2.3.2 e nota 3) no quadro do destinatário.
-            var destinatarioProprioTomador = Vazio(ibsCbsDps?.indDest) == "0";
+            // indDest fica na raiz do infDPS (NT 009, item 2.11; XSD 1.02) ou, antes disso, no grupo IBSCBS. 0 = o destinatário é
+            // o próprio tomador/adquirente; nesse caso a DANFSe leva só a frase da NT 008 (item 2.3.2 e nota 3) no quadro.
+            var destinatarioProprioTomador = (Vazio(dps.indDest) ?? Vazio(ibsCbsDps?.indDest)) == "0";
 
             // NT 009 (itens 2.2 e 2.11): finNFSe e dest na raiz do infDPS; no leiaute anterior, dentro do grupo IBSCBS.
             var finalidade = dps.finNFSe ?? ibsCbsDps?.finNFSe;
@@ -158,7 +158,8 @@ namespace DanfeSharp.Next.NFSe
             {
                 Documento = Documento(pessoa.CNPJ, pessoa.CPF, pessoa.NIF),
                 InscricaoMunicipal = pessoa.IM,
-                Telefone = Formatador.FormatarTelefone(pessoa.fone),
+                // Telefone do exterior sai como informado: a máscara (DD) é brasileira.
+                Telefone = pessoa.end?.endExt == null ? Formatador.FormatarTelefone(pessoa.fone) : pessoa.fone,
                 Nome = pessoa.xNome,
                 Email = pessoa.email,
             };
